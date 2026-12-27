@@ -5,6 +5,16 @@ import app from "./.open-next/worker.js";
 
 export * from "./.open-next/worker.js";
 
+// No other site may show ours inside a frame (hidden-button tricks on payment and
+// dashboard pages), and browsers must stay on HTTPS.
+const PAGE_HEADERS = {
+  "Content-Security-Policy": "frame-ancestors 'none'",
+  "X-Frame-Options": "DENY",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Strict-Transport-Security": "max-age=31536000",
+};
+
 export default {
   async fetch(request, env, ctx) {
     // Set before anything else, on every request: the app can also pass calls on
@@ -14,7 +24,12 @@ export default {
     request = new Request(request, { headers });
 
     const url = new URL(request.url);
-    if (!env.API_ORIGIN || !url.pathname.startsWith("/api/v1/")) return app.fetch(request, env, ctx);
+    if (!env.API_ORIGIN || !url.pathname.startsWith("/api/v1/")) {
+      const page = await app.fetch(request, env, ctx);
+      const res = new Response(page.body, page);
+      for (const [name, value] of Object.entries(PAGE_HEADERS)) res.headers.set(name, value);
+      return res;
+    }
 
     try {
       return await fetch(env.API_ORIGIN + url.pathname + url.search, {
