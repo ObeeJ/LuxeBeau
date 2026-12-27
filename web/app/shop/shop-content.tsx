@@ -11,6 +11,7 @@ import { CardSkeletonGrid, EmptyState, LoadError } from "@/components/site/state
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/dashboard/widgets";
 import { Cascade } from "@/components/motion/cascade";
+import { allCategories } from "@/lib/categories";
 import { useProducts } from "@/lib/queries";
 import { type Product } from "@/lib/api";
 import { useCart } from "@/lib/cart";
@@ -43,7 +44,7 @@ export default function ShopContent({ initialAll, fetchedAt }: Props) {
         seen.set(p.category, p.imageUrl);
       }
     }
-    return [...seen].map(([name, image]) => ({ name, image }));
+    return allCategories([...seen].map(([name, image]) => ({ name, image })));
   }, [all.data]);
 
   const visible = useMemo(() => {

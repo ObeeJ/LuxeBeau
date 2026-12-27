@@ -22,6 +22,7 @@ import { CardSkeletonGrid, EmptyState, LoadError } from "@/components/site/state
 import { Skeleton } from "@/components/ui/skeleton";
 import { Cascade } from "@/components/motion/cascade";
 import { useArtisans, useProducts } from "@/lib/queries";
+import { allCategories } from "@/lib/categories";
 import { categoryTint } from "@/lib/category-tint";
 import { brandSlug } from "@/lib/slug";
 import { ARTISAN_COVER } from "@/lib/photos";
@@ -134,28 +135,26 @@ export default function HomeContent({ initialProducts, initialArtisans, fetchedA
             <SearchBar placeholder="What are you glowing up with today?" />
           </div>
 
-          {categories.length > 0 && (
-            <nav
-              aria-label="Categories"
-              className="no-scrollbar -mx-4 mt-4 flex items-center gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:justify-center sm:gap-5 sm:px-0"
-            >
-              {categories.map((c) => (
-                <CategoryPill
-                  key={c.name}
-                  label={c.name}
-                  image={c.image}
-                  tint={categoryTint(c.name)}
-                  href={`/shop?category=${encodeURIComponent(c.name)}`}
-                />
-              ))}
+          <nav
+            aria-label="Categories"
+            className="no-scrollbar -mx-4 mt-4 flex items-center gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:justify-center sm:gap-5 sm:px-0"
+          >
+            {allCategories(categories).map((c) => (
               <CategoryPill
-                label="Artisans"
-                image={ARTISAN_COVER}
-                tint={categoryTint("artisans")}
-                href="/services"
+                key={c.name}
+                label={c.name}
+                image={c.image}
+                tint={categoryTint(c.name)}
+                href={`/shop?category=${encodeURIComponent(c.name)}`}
               />
-            </nav>
-          )}
+            ))}
+            <CategoryPill
+              label="Artisans"
+              image={ARTISAN_COVER}
+              tint={categoryTint("artisans")}
+              href="/services"
+            />
+          </nav>
         </Container>
       </section>
 

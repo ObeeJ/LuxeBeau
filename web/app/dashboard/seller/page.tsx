@@ -19,6 +19,7 @@ import { Photo } from "@/components/site/catalog";
 import { EmptyState, FieldError, LoadError } from "@/components/site/states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CATEGORIES } from "@/lib/categories";
 import { useAuth } from "@/lib/store";
 import {
   useCreateProduct,
@@ -33,7 +34,6 @@ import { type ApiProduct } from "@/lib/api";
 import { formatNaira } from "@/lib/format";
 import { getFriendlyErrorMessage } from "@/lib/errors";
 
-const CATEGORIES = ["Skincare", "Haircare", "Makeup", "Fragrance", "Body", "Nails", "Grooming", "Jewellery"] as const;
 
 type Editing = { mode: "new" } | { mode: "edit"; product: ApiProduct } | null;
 type Tab = "products" | "orders" | "storefront" | "delivery" | "promote" | "withdraw" | "influencers" | "profile" | "verification";
