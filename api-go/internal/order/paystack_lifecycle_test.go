@@ -158,6 +158,7 @@ func TestPaystackEndToEndLifecycleAndInvariants(t *testing.T) {
 			Reference string `json:"reference"`
 			Status    string `json:"status"`
 			Amount    int64  `json:"amount"`
+			Requested int64  `json:"requested_amount"`
 			Currency  string `json:"currency"`
 		}{
 			Reference: order.ID,
