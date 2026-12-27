@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowRight } from "@/components/icons";
 import { PageHeader, Panel, RecordList, StatusPill } from "@/components/dashboard/widgets";
+import { PayOrder } from "@/components/dashboard/pay-order";
 import { Hold } from "@/components/dashboard/order-row";
 import { LoadError } from "@/components/site/states";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -127,6 +128,7 @@ export default function OrderDetailPage() {
         </div>
 
         <div className="space-y-5">
+          {["pending", "failed"].includes(o.paymentStatus) && <PayOrder id={o.id} totalKobo={d.totalKobo} />}
           <Panel title="Price">
             <dl className="divide-y divide-hairline text-[14px] tracking-[-0.014em]">
               {rows.map(([k, v]) => (

@@ -21,8 +21,11 @@ function load(): Promise<boolean> {
     script.id = "paystack-inline-js";
     script.src = SRC;
     script.async = true;
-    script.onload = () => resolve(Boolean(window.PaystackPop));
-    script.onerror = () => resolve(false);
+    // On a weak connection a script can stall for good; give the button back.
+    const giveUp = setTimeout(() => resolve(false), 25_000);
+    const finish = (ok: boolean) => { clearTimeout(giveUp); resolve(ok); };
+    script.onload = () => finish(Boolean(window.PaystackPop));
+    script.onerror = () => finish(false);
     document.body.appendChild(script);
   });
 }

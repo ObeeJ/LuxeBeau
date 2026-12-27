@@ -59,7 +59,8 @@ const uuid = () => crypto.randomUUID(), ship = { address: "12 Test Close", city:
   await story("a shopper pays once for two sellers; each ships their own part", async () => {
     first = await order(bisi, [[soap, 2], [oil, 1]], "card");
     check("cannot ship before payment", (await patch(ada, "/me/sales/" + first.id, { status: "shipped" })).s === 409);
-    await payCard(bisi, first);
+    await sees(bisi, "/dashboard/orders/" + first.id, /^Pay ₦.* now$/); await bisi.page.getByRole("button", { name: "I have already paid" }).click(); check("saying it is paid does not make it paid", await bisi.page.getByText(/hasn.t confirmed|couldn.t confirm|not yet been confirmed/i).first().waitFor({ timeout: 20000 }).then(() => true, () => false) && need(await get(bisi, "/orders/" + first.id), "order").order.payment_status === "pending");
+    await pay("/_set", { ref: first.id, amount: first.total }); await bisi.page.getByRole("button", { name: "I have already paid" }).click(); check("a saved order can be paid later, and the page moves on", await bisi.page.getByRole("button", { name: /^Pay ₦/ }).waitFor({ state: "detached", timeout: 20000 }).then(() => true, () => false));
     check("another shopper cannot open the order", (await get(tunde, "/orders/" + first.id)).s === 404 && (await get(uche, "/orders/" + first.id)).s === 404);
     check("money is held once per seller", (await holds(bisi, first.id)).length === 2);
     const adaSale = need(await get(ada, "/me/sales"), "sales"); check("a seller sees only their own items", JSON.stringify(adaSale).includes("Black soap") && !JSON.stringify(adaSale).includes("Hair oil"));
