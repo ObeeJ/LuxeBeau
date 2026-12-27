@@ -244,10 +244,12 @@ func (s *Service) GetPublicStorefront(ctx context.Context, handle string, caller
 
 	// Fetch owner user record (sanitized)
 	var owner domain.User
-	if err := s.db.WithContext(ctx).Select("id, name, role, status, verified, jurisdiction").Where("id = ?", sf.OwnerID).First(&owner).Error; err != nil {
+	if err := s.db.WithContext(ctx).Select("id, name, role, status, verified, kyc_status, jurisdiction").Where("id = ?", sf.OwnerID).First(&owner).Error; err != nil {
 		return nil, err
 	}
-	if owner.Status == "suspended" && !isOwner {
+	// Same approval rule as going live, checked again in case it was withdrawn.
+	approved := owner.Status == "active" && (owner.Verified || owner.KYCStatus == "verified")
+	if !isOwner && !approved {
 		return nil, ErrStorefrontNotLive
 	}
 
