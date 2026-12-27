@@ -299,8 +299,13 @@ func main() {
 	r.Use(middleware.BodyLimit(middleware.DefaultBodyLimit))
 
 	// ── Health Check ────────────────────────────────────────
+	// The commit Render built, so anyone can check which version is really live.
+	version := os.Getenv("RENDER_GIT_COMMIT")
+	if len(version) > 7 {
+		version = version[:7]
+	}
 	healthzHandler := func(c *gin.Context) {
-		c.JSON(200, gin.H{"status": "ok", "service": "luxebeau-api"})
+		c.JSON(200, gin.H{"status": "ok", "service": "luxebeau-api", "version": version})
 	}
 	r.GET("/healthz", healthzHandler)
 	r.HEAD("/healthz", func(c *gin.Context) { c.Status(200) })
