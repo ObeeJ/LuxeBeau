@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"math/rand"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -267,6 +268,11 @@ func freeArtisanSlug(tx *gorm.DB, studio string) (string, error) {
 	}
 	if base == "" {
 		base = "studio"
+	}
+	// An all-number address would be read as an artisan number: a studio called
+	// "12" would open in place of artisan 12.
+	if _, err := strconv.ParseUint(base, 10, 64); err == nil {
+		base = "studio-" + base
 	}
 	var n int64
 	if err := tx.Model(&domain.Artisan{}).Where("slug = ?", base).Count(&n).Error; err != nil {

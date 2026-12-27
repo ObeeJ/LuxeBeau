@@ -9,7 +9,7 @@ type Artisan struct {
 	ID            uint        `gorm:"primaryKey;autoIncrement" json:"id"`
 	UserID        string      `gorm:"type:uuid;not null" json:"user_id"`
 	User          User        `gorm:"foreignKey:UserID" json:"user"`
-	Slug          string      `gorm:"type:varchar(150);index" json:"slug"`
+	Slug          string      `gorm:"type:varchar(150);uniqueIndex:uidx_artisans_slug,where:slug <> ''" json:"slug"`
 	Specialty     string      `gorm:"type:varchar(100);not null;index:idx_artisan_search" json:"specialty" binding:"required"`
 	Craft         string      `gorm:"type:varchar(100)" json:"craft"`
 	Studio        string      `gorm:"type:varchar(150)" json:"studio"`

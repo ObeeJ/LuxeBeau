@@ -423,3 +423,16 @@ func TestNewStudio_OwnAddressAndNoMadeUpRating(t *testing.T) {
 		seen[saved.Slug] = true
 	}
 }
+
+func TestNewStudio_NumberNameIsNotReadAsAnArtisanNumber(t *testing.T) {
+	db, service := newTestService(t, "studionumber")
+	a, err := service.OnboardArtisan(context.Background(), seedBuyer(db, "numbers"), &domain.Artisan{Specialty: "Nails", Studio: "12", PriceFrom: 100000, Location: "Lagos", ServiceMode: domain.ServiceStudio})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved domain.Artisan
+	db.First(&saved, a.ID)
+	if saved.Slug != "studio-12" {
+		t.Errorf("slug = %q, want studio-12", saved.Slug)
+	}
+}

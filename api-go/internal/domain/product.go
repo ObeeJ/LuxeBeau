@@ -8,7 +8,7 @@ import (
 type Product struct {
 	ID            uint        `gorm:"primaryKey;autoIncrement" json:"id"`
 	SellerID      string      `gorm:"type:uuid;index" json:"seller_id"` // owning seller (User.ID)
-	Slug          string      `gorm:"type:varchar(255);index" json:"slug"`
+	Slug          string      `gorm:"type:varchar(255);uniqueIndex:uidx_products_slug,where:slug <> ''" json:"slug"`
 	Name          string      `gorm:"type:varchar(255);not null" json:"name" binding:"required"`
 	Brand         string      `gorm:"type:varchar(100);not null" json:"brand" binding:"required"`
 	Price         int64       `gorm:"type:bigint;not null" json:"price" binding:"required"` // Price stored in Kobo (100 kobo = ₦1)
