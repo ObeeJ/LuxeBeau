@@ -291,9 +291,15 @@ func (h *AuthHandler) Google(c *gin.Context) {
 func (h *AuthHandler) Refresh(c *gin.Context) {
 	token, _ := c.Cookie(RefreshCookie)
 	user, session, err := h.service.RefreshSession(c.Request.Context(), token)
-	if err != nil {
-		h.clearSession(c)
+	if errors.Is(err, ErrInvalidSession) || errors.Is(err, ErrAccountSuspended) {
+		// Cookies are left alone: on a slow network this answer can arrive after
+		// the visitor has signed in, and clearing would wipe the new session.
 		response.Unauthorized(c, "Your session has ended. Please sign in again.")
+		return
+	}
+	if err != nil {
+		h.logger.Error("session refresh failed", slog.Any("error", err))
+		response.InternalError(c, "Something went wrong on our side. Please try again in a moment.")
 		return
 	}
 	h.writeSession(c, session)
@@ -356,6 +362,12 @@ func AuthMiddleware(service *Service) gin.HandlerFunc {
 			return
 		}
 		user, err := service.Authenticate(c.Request.Context(), token)
+		if err != nil && !errors.Is(err, ErrInvalidSession) {
+			// The database didn't answer; that is no reason to sign anyone out.
+			response.InternalError(c, "Something went wrong on our side. Please try again in a moment.")
+			c.Abort()
+			return
+		}
 		if err != nil {
 			response.Unauthorized(c, "Your session has expired. Please sign in again.")
 			c.Abort()

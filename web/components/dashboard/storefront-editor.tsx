@@ -403,6 +403,7 @@ export function StorefrontEditor({ role, hasItems }: StorefrontEditorProps) {
                 <span className="text-xs text-muted font-mono">{baseHex}</span>
                 <input
                   type="color"
+                    aria-label="Shop colour"
                   value={baseHex}
                   onChange={(e) => setBaseHex(e.target.value.toUpperCase())}
                   className="h-7 w-7 rounded-lg border-0 cursor-pointer p-0 bg-transparent"

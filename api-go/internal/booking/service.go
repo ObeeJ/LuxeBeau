@@ -52,7 +52,7 @@ func newBookingID() (string, error) {
 func (s *bookingService) bookableArtisan(ctx context.Context, artisanID uint) (*domain.Artisan, error) {
 	var a domain.Artisan
 	err := s.db.WithContext(ctx).
-		Joins("JOIN users ON users.id = artisans.user_id AND users.verified = ?", true).
+		Joins("JOIN users ON users.id = artisans.user_id AND users.verified = ? AND users.status = ?", true, "active").
 		Where("artisans.id = ? AND artisans.available = ?", artisanID, true).
 		First(&a).Error
 	if err != nil {
@@ -159,7 +159,7 @@ func (s *bookingService) GetArtisanProfile(ctx context.Context, artisanID uint) 
 func (s *bookingService) ListArtisans(ctx context.Context, specialty, location string) ([]domain.Artisan, error) {
 	var artisans []domain.Artisan
 	q := s.db.WithContext(ctx).Preload("User", publicUser).
-		Joins("JOIN users ON users.id = artisans.user_id AND users.verified = ?", true).
+		Joins("JOIN users ON users.id = artisans.user_id AND users.verified = ? AND users.status = ?", true, "active").
 		Where("artisans.available = ?", true)
 	if specialty != "" {
 		q = q.Where("LOWER(artisans.specialty) LIKE ?", "%"+strings.ToLower(specialty)+"%")

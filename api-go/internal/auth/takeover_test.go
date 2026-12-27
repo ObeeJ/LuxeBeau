@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Someone may register a stranger's email with their own password and wait. Once
@@ -49,11 +50,24 @@ func TestResetPassword_EndsEveryOldSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	start := time.Now()
+	svc.tokens.now = func() time.Time { return start.Add(2 * time.Second) }
 	if err := svc.ForgotPassword(ctx, u.Email); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.ResetPassword(ctx, u.Email, strings.TrimPrefix(sender.last(u.Email), "reset:"), "NewPassword-456"); err != nil {
+	updated, err := svc.ResetPassword(ctx, u.Email, strings.TrimPrefix(sender.last(u.Email), "reset:"), "NewPassword-456")
+	if err != nil {
 		t.Fatal(err)
+	}
+	if _, err := svc.Authenticate(ctx, old.AccessToken); !errors.Is(err, ErrInvalidSession) {
+		t.Fatalf("an old short-lived pass survived the reset: %v", err)
+	}
+	fresh, err := svc.StartSession(ctx, updated)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Authenticate(ctx, fresh.AccessToken); err != nil {
+		t.Fatalf("the new session was refused: %v", err)
 	}
 	if _, _, err := svc.RefreshSession(ctx, old.RefreshToken); !errors.Is(err, ErrInvalidSession) {
 		t.Fatalf("an old session survived the reset: %v", err)

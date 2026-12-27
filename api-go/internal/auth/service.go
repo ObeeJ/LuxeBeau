@@ -402,8 +402,11 @@ func (s *Service) RefreshSession(ctx context.Context, refreshToken string) (*dom
 		return nil, Session{}, err
 	}
 	user, err := s.repo.GetByID(ctx, userID)
-	if err != nil {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, Session{}, ErrInvalidSession
+	}
+	if err != nil {
+		return nil, Session{}, fmt.Errorf("load session user: %w", err)
 	}
 	if user.Status == "suspended" {
 		s.tokens.RevokeFamily(ctx, familyID)
@@ -464,6 +467,10 @@ func (s *Service) ResetPassword(ctx context.Context, email, code, newPassword st
 	user.FailedLogins = 0
 	user.LockedUntil = nil
 	user.EmailVerified = true // the code arrived at this address
+	// Whole seconds, like the issue time inside a session, so the new session
+	// started right after this one counts as newer.
+	since := s.tokens.now().Truncate(time.Second)
+	user.SessionsValidAfter = &since
 	if err := s.repo.Update(ctx, user); err != nil {
 		return nil, err
 	}
@@ -503,12 +510,18 @@ func (s *Service) UpdateProfile(ctx context.Context, userID, name, phone, jurisd
 // Authenticate validates an access token and loads the current user, so a
 // role change or suspension takes effect on the next request.
 func (s *Service) Authenticate(ctx context.Context, accessToken string) (*domain.User, error) {
-	userID, err := s.tokens.ParseAccess(accessToken)
+	userID, issuedAt, err := s.tokens.ParseAccess(accessToken)
 	if err != nil {
 		return nil, err
 	}
 	user, err := s.repo.GetByID(ctx, userID)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrInvalidSession
+	}
 	if err != nil {
+		return nil, fmt.Errorf("load session user: %w", err)
+	}
+	if user.SessionsValidAfter != nil && issuedAt.Before(*user.SessionsValidAfter) {
 		return nil, ErrInvalidSession
 	}
 	return user, nil

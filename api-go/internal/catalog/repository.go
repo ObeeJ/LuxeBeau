@@ -24,7 +24,7 @@ func (r *gormProductRepository) Create(ctx context.Context, prod *domain.Product
 // this repository serves the public catalogue only.
 func (r *gormProductRepository) approvedSellers(ctx context.Context) *gorm.DB {
 	db := r.db.WithContext(ctx)
-	return db.Where("products.seller_id IN (?)", db.Model(&domain.User{}).Select("id").Where("verified = ?", true))
+	return db.Where("products.seller_id IN (?)", domain.OnSale(db.Model(&domain.User{}).Select("id")))
 }
 
 func (r *gormProductRepository) GetByID(ctx context.Context, id uint) (*domain.Product, error) {

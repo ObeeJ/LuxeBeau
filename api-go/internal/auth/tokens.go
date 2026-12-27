@@ -102,7 +102,7 @@ func (t *TokenIssuer) Issue(ctx context.Context, user *domain.User, familyID str
 }
 
 // ParseAccess validates signature, algorithm, issuer, type and expiry.
-func (t *TokenIssuer) ParseAccess(token string) (string, error) {
+func (t *TokenIssuer) ParseAccess(token string) (string, time.Time, error) {
 	var claims accessClaims
 	parsed, err := jwt.ParseWithClaims(token, &claims, func(*jwt.Token) (any, error) { return t.secret, nil },
 		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
@@ -110,10 +110,10 @@ func (t *TokenIssuer) ParseAccess(token string) (string, error) {
 		jwt.WithExpirationRequired(),
 		jwt.WithTimeFunc(t.now),
 	)
-	if err != nil || !parsed.Valid || claims.Type != "access" || claims.Subject == "" {
-		return "", ErrInvalidSession
+	if err != nil || !parsed.Valid || claims.Type != "access" || claims.Subject == "" || claims.IssuedAt == nil {
+		return "", time.Time{}, ErrInvalidSession
 	}
-	return claims.Subject, nil
+	return claims.Subject, claims.IssuedAt.Time, nil
 }
 
 // Rotate consumes a refresh token. Presenting a token that was already used
@@ -126,8 +126,10 @@ func (t *TokenIssuer) Rotate(ctx context.Context, refresh string) (userID, famil
 	var reusedFamily string
 	err = t.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var row domain.RefreshToken
-		if err := tx.Where("token_hash = ?", digest(refresh)).First(&row).Error; err != nil {
+		if err := tx.Where("token_hash = ?", digest(refresh)).First(&row).Error; errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrInvalidSession
+		} else if err != nil {
+			return fmt.Errorf("load refresh token: %w", err)
 		}
 		if row.RevokedAt != nil {
 			reusedFamily = row.FamilyID

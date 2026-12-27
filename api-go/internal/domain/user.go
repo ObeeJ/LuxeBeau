@@ -3,6 +3,8 @@ package domain
 import (
 	"context"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 type User struct {
@@ -24,8 +26,16 @@ type User struct {
 	CACNumber     string     `gorm:"type:varchar(30)" json:"cac_number"`                      // business registration (sellers/artisans)
 	KYCStatus     string     `gorm:"type:varchar(20);default:'unverified'" json:"kyc_status"` // unverified, pending, verified, failed
 	KYCProvider   string     `gorm:"type:varchar(30)" json:"-"`                               // prembly, smile, stripe, manual
-	CreatedAt     time.Time  `json:"created_at"`
-	UpdatedAt     time.Time  `json:"updated_at"`
+	// SessionsValidAfter ends every session issued before it (password reset).
+	SessionsValidAfter *time.Time `json:"-"`
+	CreatedAt          time.Time  `json:"created_at"`
+	UpdatedAt          time.Time  `json:"updated_at"`
+}
+
+// OnSale limits a users query to partners whose goods and services the public
+// may see and buy: approved and not suspended.
+func OnSale(db *gorm.DB) *gorm.DB {
+	return db.Where("users.verified = ? AND users.status = ?", true, "active")
 }
 
 type UserRepository interface {
