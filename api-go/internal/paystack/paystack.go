@@ -20,8 +20,20 @@ var ErrNotConfigured = errors.New("payment gateway not configured")
 type Transaction struct {
 	Reference string `json:"reference"`
 	Status    string `json:"status"`
-	Amount    int64  `json:"amount"` // kobo
+	Amount    int64  `json:"amount"` // kobo, what the customer was charged
+	Requested int64  `json:"requested_amount"`
 	Currency  string `json:"currency"`
+}
+
+// AmountForUs is what counts towards the bill. When the Paystack account is set
+// to charge customers its own fee, the charge is higher than what we asked for
+// and the difference is Paystack's. A charge below what we asked for is returned
+// as it is, so it fails the amount check.
+func AmountForUs(charged, requested int64) int64 {
+	if requested > 0 && charged > requested {
+		return requested
+	}
+	return charged
 }
 
 // Verify looks a payment up by its reference. It returns an error unless
@@ -67,5 +79,6 @@ func Verify(ctx context.Context, reference string) (*Transaction, error) {
 	if body.Data.Reference != reference {
 		return nil, errors.New("payment reference does not match")
 	}
+	body.Data.Amount = AmountForUs(body.Data.Amount, body.Data.Requested)
 	return &body.Data, nil
 }

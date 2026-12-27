@@ -269,6 +269,7 @@ func main() {
 	// known platform or proxy list; by default trust none.
 	if os.Getenv("TRUSTED_PLATFORM") == "cloudflare" {
 		r.TrustedPlatform = gin.PlatformCloudflare
+		r.Use(middleware.SiteVisitorIP(envOrDefault("SITE_WORKER_ZONE", "ajayioba2000.workers.dev")))
 	}
 	if err := r.SetTrustedProxies(splitList(os.Getenv("TRUSTED_PROXIES"))); err != nil {
 		logger.Error("invalid TRUSTED_PROXIES", slog.Any("error", err))

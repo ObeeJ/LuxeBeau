@@ -14,6 +14,7 @@ import (
 	"luxebeau/internal/domain"
 	"luxebeau/internal/mail"
 	"luxebeau/internal/middleware"
+	"luxebeau/internal/paystack"
 	"luxebeau/internal/response"
 )
 
@@ -295,6 +296,7 @@ type PaystackWebhookPayload struct {
 		Reference string `json:"reference"`
 		Status    string `json:"status"`
 		Amount    int64  `json:"amount"` // kobo
+		Requested int64  `json:"requested_amount"`
 		Currency  string `json:"currency"`
 	} `json:"data"`
 }
@@ -321,7 +323,7 @@ func (h *OrderHandler) PaystackWebhook(c *gin.Context) {
 	h.applyPayment(c, domain.PaymentNotice{
 		Provider: "paystack", Reference: p.Data.Reference,
 		Succeeded: p.Event == "charge.success" && p.Data.Status == "success",
-		Amount:    p.Data.Amount, Currency: p.Data.Currency,
+		Amount:    paystack.AmountForUs(p.Data.Amount, p.Data.Requested), Currency: p.Data.Currency,
 	})
 }
 
