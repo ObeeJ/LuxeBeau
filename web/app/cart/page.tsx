@@ -18,6 +18,7 @@ import { formatKoboNaira, hasCity, useOrderQuote } from "@/lib/quote";
 import { useCart, useAuth } from "@/lib/store";
 import { useCreateOrder, useWallet } from "@/lib/queries";
 import { deliverySchema, verifyOrderPayment, type OrderResult } from "@/lib/api";
+import { useSignedInGate } from "@/lib/use-signed-in-gate";
 import { useAuthModal } from "@/components/auth/auth-dialog";
 import { getFriendlyErrorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
@@ -91,15 +92,15 @@ export default function CartPage() {
     const loaded = await loadPaystack();
     setIsOpeningPaystack(false);
 
-    const currentUser = useAuth.getState().user;
-    const email = currentUser?.email || "buyer@luxebeau.com";
-    const publicKey = process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY || "pk_test_8f297ae20d9fcad597746b3989cca684e971d9f8";
+    const email = useAuth.getState().user?.email;
+    const publicKey = process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY;
 
-    if (!loaded || !(window as any).PaystackPop) {
+    if (!loaded || !(window as any).PaystackPop || !publicKey || !email) {
       setPlaced(order);
-      setFormError("Could not load Paystack modal. You can pay or retry verification below.");
+      setFormError("We couldn't open the payment window. Check your connection and try again. Your order is saved.");
       return;
     }
+    setFormError("");
 
     const handler = (window as any).PaystackPop.setup({
       key: publicKey,
@@ -107,17 +108,17 @@ export default function CartPage() {
       amount: order.totalKobo, // the server's exact total in kobo
       ref: order.id,
       currency: "NGN",
-      callback: async (response: { reference: string }) => {
+      // Paystack rejects an async function here, so the work runs inside a plain one.
+      callback: (response: { reference: string }) => {
         setIsVerifying(true);
-        try {
-          const verifiedOrder = await verifyOrderPayment(order.id, response.reference);
-          setPlaced(verifiedOrder);
-        } catch {
-          // If immediate API verification is still processing, keep order and wait for webhook
-          setPlaced({ ...order, paymentStatus: "paid" });
-        } finally {
-          setIsVerifying(false);
-        }
+        verifyOrderPayment(order.id, response.reference)
+          .then(setPlaced)
+          .catch(() => {
+            // Only the server decides an order is paid; never claim it here.
+            setPlaced(order);
+            setFormError("We're still confirming your payment. Please don't pay again: tap \"I have already paid\" in a minute, or check your orders.");
+          })
+          .finally(() => setIsVerifying(false));
       },
       onClose: () => {
         setPlaced(order);
@@ -150,13 +151,9 @@ export default function CartPage() {
     glideTo(0);
   };
 
-  const startCheckout = () => {
-    if (!user) {
-      showAuth("signin", openCheckout, "Sign in to check out. Your bag is saved.");
-      return;
-    }
-    openCheckout();
-  };
+  const { gate, checking } = useSignedInGate();
+  const startCheckout = () =>
+    gate(openCheckout, () => showAuth("signin", openCheckout, "Sign in to check out. Your bag is saved."));
 
   const placeOrder = (e: React.FormEvent) => {
     e.preventDefault();
@@ -424,7 +421,8 @@ export default function CartPage() {
                 Place order{q ? ` · ${formatKoboNaira(q.totalKobo)}` : ""}
               </Button>
             ) : (
-              <Button onClick={startCheckout} size="lg" className="mt-5 w-full">
+              <Button onClick={startCheckout} disabled={checking} size="lg" className="mt-5 w-full">
+                {checking && <Loader2 className="animate-spin" aria-hidden />}
                 Checkout
               </Button>
             )}

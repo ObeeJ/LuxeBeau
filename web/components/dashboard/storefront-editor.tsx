@@ -292,6 +292,7 @@ export function StorefrontEditor({ role, hasItems }: StorefrontEditorProps) {
                   type="text"
                   value={handle}
                   onChange={(e) => setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+                  aria-label="Shop address"
                   placeholder="brand-name"
                   required
                   maxLength={50}
@@ -387,6 +388,7 @@ export function StorefrontEditor({ role, hasItems }: StorefrontEditorProps) {
                 onChange={(e) => setBio(e.target.value)}
                 maxLength={280}
                 rows={3}
+                aria-label="About your shop"
                 placeholder="Share your brand story, craftsmanship, or beauty philosophy with your visitors..."
                 className="w-full rounded-2xl border border-border/80 bg-transparent p-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 resize-none"
               />

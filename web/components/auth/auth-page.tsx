@@ -138,6 +138,16 @@ export function AuthPage({ initialMode = "signin" }: { initialMode?: AuthPageMod
     return () => clearTimeout(t);
   }, [resendIn]);
 
+  // On a slow connection people type (or autofill) before this code has loaded.
+  // Pick up what is already in the boxes so it isn't treated as empty.
+  useEffect(() => {
+    const typed = (id: string) => (document.getElementById(id) as HTMLInputElement | null)?.value ?? "";
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads what the browser already holds, once
+    setName(v => v || typed("ap-name"));
+    setEmail(v => v || typed("ap-email"));
+    setPassword(v => v || typed("ap-password"));
+  }, []);
+
   const finish = (user: User) => {
     signIn(user);
     const dest = user.role === "seller" || user.role === "artisan" ? `/dashboard/${user.role}` : "/dashboard";

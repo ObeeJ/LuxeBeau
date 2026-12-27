@@ -281,10 +281,11 @@ export const useReleaseEscrow = () => useEscrowAction("release");
 export const useRefundEscrow = () => useEscrowAction("refund");
 export const useDisputeEscrow = () => useEscrowAction("dispute");
 
-export function useAdminEscrows(state: string) {
+export function useAdminEscrows(state: string, enabled = true) {
   const qs = state && state !== "all" ? `?state=${state}` : "";
   return useQuery({
     queryKey: ["admin", "escrows", state],
+    enabled,
     queryFn: async () => {
       const data = await apiFetch(`/admin/escrows${qs}`, adminEscrowsResponseSchema, {});
       return (data.escrows ?? []).map(toEscrow);
@@ -310,12 +311,13 @@ export interface AdminUserFilter {
   search?: string;
 }
 
-export function useAdminUsers(filter: AdminUserFilter) {
+export function useAdminUsers(filter: AdminUserFilter, enabled = true) {
   const qs = new URLSearchParams(
     Object.entries(filter).filter(([, v]) => v && v !== "all") as [string, string][],
   ).toString();
   return useQuery({
     queryKey: ["admin", "users", filter],
+    enabled,
     queryFn: async () => {
       const data = await apiFetch(`/admin/users${qs ? `?${qs}` : ""}`, adminUsersResponseSchema, {});
       return data.users ?? [];
@@ -377,13 +379,18 @@ export type { Artisan, Product, User } from "@/lib/api";
 /* ── Session (HttpOnly cookies set by the API) ── */
 
 /* GET /auth/me: who is signed in. apiFetch refreshes an expired access
-   token once; a 401 after that means signed out. */
-export async function fetchSessionUser(): Promise<User | null> {
-  try {
-    const { user } = await apiFetch("/auth/me", sessionUserSchema);
-    return user;
-  } catch {
-    return null;
+   token once; a 401 after that means signed out (null). Anything else (no
+   network, server busy) proves nothing either way, so it answers "unknown". */
+export async function fetchSessionUser(): Promise<User | null | "unknown"> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const { user } = await apiFetch("/auth/me", sessionUserSchema);
+      return user;
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) return null;
+      if (attempt >= 2) return "unknown";
+      await new Promise(r => setTimeout(r, 1000 * (attempt + 1)));
+    }
   }
 }
 

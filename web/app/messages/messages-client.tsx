@@ -84,7 +84,7 @@ function Thread({ convId, myId }: { convId: string; myId: string }) {
     const text = body.trim();
     if (!text || send.isPending) return;
     setBody("");
-    send.mutate({ recipientId, body: text });
+    send.mutate({ recipientId, body: text }, { onError: () => setBody(b => b || text) });
   };
 
   return (
@@ -103,6 +103,7 @@ function Thread({ convId, myId }: { convId: string; myId: string }) {
         )}
         <div ref={bottomRef} />
       </div>
+      {send.isError && <p role="alert" className="px-4 pb-1 text-[13px] text-destructive">Your message wasn&apos;t sent. Please try again.</p>}
       <form onSubmit={submit} className="flex items-end gap-2 border-t border-hairline p-3">
         <textarea
           value={body}
@@ -131,6 +132,7 @@ function Thread({ convId, myId }: { convId: string; myId: string }) {
 
 export default function MessagesClient() {
   const user = useAuth(s => s.user);
+  const status = useAuth(s => s.status);
   const searchParams = useSearchParams();
   const toParam = searchParams.get("to");
   const qc = useQueryClient();
@@ -158,12 +160,21 @@ export default function MessagesClient() {
     return () => es.close();
   }, [user, qc]);
 
+  if (status === "loading") {
+    return (
+      <SiteShell>
+        <Container className="pt-8"><div role="status" aria-busy="true"><Skeleton className="h-64 w-full rounded-[28px] bg-surface" /></div></Container>
+      </SiteShell>
+    );
+  }
+
   if (!user) {
     return (
       <SiteShell>
         <Container className="flex min-h-[60vh] items-center justify-center">
           <div className="text-center">
-            <p className="text-[16px] text-muted">Sign in to view your messages.</p>
+            <h1 className="t-display">Messages</h1>
+            <p className="mt-2 text-[16px] text-muted">Sign in to view your messages.</p>
             <Button asChild className="mt-4"><Link href="/signin">Sign in</Link></Button>
           </div>
         </Container>
@@ -204,7 +215,7 @@ export default function MessagesClient() {
           </div>
         </aside>
 
-        <main className={cn("flex flex-1 flex-col", !activeConvId && "hidden md:flex")}>
+        <div className={cn("flex flex-1 flex-col", !activeConvId && "hidden md:flex")}>
           {activeConvId ? (
             <>
               <div className="flex h-14 items-center gap-3 border-b border-hairline px-4 md:hidden">
@@ -220,7 +231,7 @@ export default function MessagesClient() {
               <p className="text-[14px] text-muted">Select a conversation to start messaging.</p>
             </div>
           )}
-        </main>
+        </div>
       </div>
     </SiteShell>
   );

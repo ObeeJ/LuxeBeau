@@ -70,7 +70,7 @@ export default function SellerOnboarding() {
         points={[
           "List products with photos, prices and inventory from your seller studio.",
           "Automatic trust settlements paid straight into your bank on delivery.",
-          "Sell to customers anywhere with direct trust payment links.",
+          "Get your own shop page to share with customers anywhere.",
           "Verified badge after CAC registration review for instant buyer trust.",
         ]}
       >

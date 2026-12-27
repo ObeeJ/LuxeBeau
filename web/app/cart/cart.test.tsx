@@ -5,7 +5,7 @@ import { useAuthModal } from "@/components/auth/auth-dialog";
 
 jest.mock("@/lib/store", () => ({
   useCart: jest.fn(),
-  useAuth: jest.fn(),
+  useAuth: Object.assign(jest.fn(), { getState: () => ({ user: null, status: "signedOut" }) }),
 }));
 
 jest.mock("@/components/auth/auth-dialog", () => ({

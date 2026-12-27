@@ -17,6 +17,7 @@ import {
 } from "@/lib/queries";
 import { type Escrow } from "@/lib/api";
 import { formatNaira } from "@/lib/format";
+import { FEATURES } from "@/lib/features";
 import { useToast } from "@/components/ui/slide-in-notifications";
 import { useAuthModal } from "@/components/auth/auth-dialog";
 import { getFriendlyErrorMessage } from "@/lib/errors";
@@ -33,6 +34,7 @@ function escrowMeta(e: Escrow, side: "buyer" | "seller") {
 
 export default function EscrowCenter() {
   const user = useAuth(s => s.user);
+  const status = useAuth(s => s.status);
   const showAuth = useAuthModal(s => s.show);
   const { toast } = useToast();
 
@@ -45,6 +47,7 @@ export default function EscrowCenter() {
   const [showForm, setShowForm] = useState(false);
   const canSell = user?.role === "seller" || user?.role === "artisan" || user?.role === "admin";
 
+  if (status === "loading") return <Skeleton className="h-64 w-full rounded-[28px] bg-surface" />;
   if (!user) {
     return (
       <div className="mx-auto max-w-sm rounded-[28px] bg-surface p-6 text-center shadow-card sm:p-8">
@@ -72,7 +75,7 @@ export default function EscrowCenter() {
       <PageHeader
         title="Trust"
         subtitle="Funds are held and only released when the buyer confirms delivery."
-        action={canSell && <Button onClick={() => setShowForm(true)}><Plus aria-hidden /> New trust link</Button>}
+        action={canSell && FEATURES.trustLinks && <Button onClick={() => setShowForm(true)}><Plus aria-hidden /> New trust link</Button>}
       />
 
       {escrows.isLoading ? (
@@ -124,7 +127,7 @@ export default function EscrowCenter() {
           {canSell && (
             <Panel title="Receiving">
               {selling.length === 0 ? (
-                <EmptyState>No incoming trust payments yet. Create a trust link to sell safely to anyone.</EmptyState>
+                <EmptyState>No incoming payments yet. When a customer pays for your products, the money appears here until they confirm delivery.</EmptyState>
               ) : (
                 <RecordList>
                   {selling.map(e => (
@@ -143,7 +146,7 @@ export default function EscrowCenter() {
         </div>
       )}
 
-      {showForm && (
+      {FEATURES.trustLinks && showForm && (
         <EscrowLinkForm
           pending={createEscrow.isPending}
           onClose={() => setShowForm(false)}

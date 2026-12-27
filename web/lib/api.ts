@@ -53,18 +53,32 @@ const CSRF_HEADER = "X-LuxeBeau-Client";
 let refreshing: Promise<boolean> | null = null;
 
 /* One shared refresh for concurrent 401s: the refresh token is single-use,
-   so parallel refreshes would trip the API's reuse detection. */
+   so parallel refreshes would trip the API's reuse detection and end the
+   session. The browser lock makes other open tabs wait their turn too.
+   False means the session is over; a network or server fault throws, because
+   it says nothing about whether the customer is signed in. */
 function refreshSession(): Promise<boolean> {
-  refreshing ??= fetch(`${API_BASE}/auth/refresh`, {
-    method: "POST",
-    credentials: "include",
-    headers: { [CSRF_HEADER]: "web" },
-  })
-    .then(r => r.ok)
-    .catch(() => false)
-    .finally(() => {
-      refreshing = null;
-    });
+  const run = async () => {
+    let res: Response;
+    try {
+      res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+        headers: { [CSRF_HEADER]: "web" },
+      });
+    } catch {
+      throw new ApiError("NETWORK", "Connection lost. Check your internet connection and try again.", 0);
+    }
+    if (res.ok) return true;
+    if (res.status === 429 || res.status >= 500) {
+      throw new ApiError("BUSY", "Something went wrong on our side. Please try again in a moment.", res.status);
+    }
+    return false;
+  };
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  refreshing ??= Promise.resolve(locks ? locks.request("lb-session-refresh", run) : run()).finally(() => {
+    refreshing = null;
+  });
   return refreshing;
 }
 
@@ -122,7 +136,7 @@ export async function apiFetch<T>(
     }
   }
 
-  if (res.status === 401 && !retried && !path.startsWith("/auth/")) {
+  if (res.status === 401 && !retried && (path === "/auth/me" || !path.startsWith("/auth/"))) {
     if (await refreshSession()) return apiFetch(path, schema, { method, body, signal, headers: extra, retried: true });
   }
 

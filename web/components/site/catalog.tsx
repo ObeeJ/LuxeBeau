@@ -190,8 +190,8 @@ export function ProductCard({
             {product.name}
           </Link>
         </h3>
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <p className="text-[17px] font-extrabold tracking-[-0.035em]">{formatNaira(product.priceNGN)}</p>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <p className="min-w-0 break-words text-[17px] font-extrabold tracking-[-0.035em]">{formatNaira(product.priceNGN)}</p>
           {!soldOut && product.stock <= 5 && (
             <span className="shrink-0 rounded-full bg-brand-wash px-2 py-0.5 text-[11px] font-semibold text-brand-deep">
               Only {product.stock} left

@@ -31,6 +31,7 @@ import {
 } from "@/lib/queries";
 import { type ApiProduct } from "@/lib/api";
 import { formatNaira } from "@/lib/format";
+import { FEATURES } from "@/lib/features";
 import { getFriendlyErrorMessage } from "@/lib/errors";
 
 const CATEGORIES = ["Skincare", "Haircare", "Makeup", "Fragrance", "Body", "Nails", "Grooming", "Jewellery"] as const;
@@ -122,7 +123,7 @@ export default function SellerDashboard() {
           { id: "delivery", label: "Delivery" },
           { id: "promote", label: "Promote" },
           { id: "withdraw", label: "Withdraw" },
-          { id: "influencers", label: "Influencers" },
+          ...(FEATURES.influencers ? [{ id: "influencers" as const, label: "Influencers" }] : []),
           { id: "profile", label: "Profile" },
           { id: "verification", label: "Verification" },
         ]}
@@ -135,7 +136,7 @@ export default function SellerDashboard() {
       {tab === "delivery" && <DeliveryZones />}
       {tab === "promote" && <Promote />}
       {tab === "withdraw" && <Withdraw onVerify={() => setTab("verification")} />}
-      {tab === "influencers" && <InfluencerPackages enabled={enabled} />}
+      {FEATURES.influencers && tab === "influencers" && <InfluencerPackages enabled={enabled} />}
 
       {tab === "profile" && (
         <BusinessProfile

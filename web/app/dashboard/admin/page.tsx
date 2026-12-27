@@ -57,12 +57,12 @@ export default function AdminDashboard() {
   const [error, setError] = useState("");
   const [detailId, setDetailId] = useState<string | null>(null);
 
-  const usersQuery = useAdminUsers({ role, status: userStatus, search });
-  const allUsers = useAdminUsers({});
+  const usersQuery = useAdminUsers({ role, status: userStatus, search }, isAdmin);
+  const allUsers = useAdminUsers({}, isAdmin);
   const orders = useAdminOrders(isAdmin);
   const bookings = useAdminBookings(isAdmin);
   const products = useAdminProducts(isAdmin);
-  const escrows = useAdminEscrows(isAdmin ? escrowState : "all");
+  const escrows = useAdminEscrows(escrowState, isAdmin);
 
   const updateUser = useUpdateUser();
   const verifyUser = useVerifyUser();

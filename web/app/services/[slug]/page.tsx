@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { bookingStart, formatLagosDateTime, formatNaira } from "@/lib/format";
-import { useAuth } from "@/lib/store";
+import { useSignedInGate } from "@/lib/use-signed-in-gate";
 import { useArtisan, useAvailability, useCreateBooking } from "@/lib/queries";
 import { ApiError, type ArtisanService, type BookingResult } from "@/lib/api";
 import { getFriendlyErrorMessage } from "@/lib/errors";
@@ -76,9 +76,9 @@ function Chip({ selected, onClick, children, className }: { selected: boolean; o
 export default function ArtisanPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
   const { data: artisan, isLoading, isError, refetch } = useArtisan(slug);
-  const user = useAuth(s => s.user);
   const showAuth = useAuthModal(s => s.show);
   const createBooking = useCreateBooking();
+  const { gate, checking } = useSignedInGate();
 
   const [service, setService] = useState<ArtisanService | null>(null);
   const availability = useAvailability(artisan?.id, service?.name ?? "", 14);
@@ -162,13 +162,8 @@ export default function ArtisanPage({ params }: { params: Promise<{ slug: string
     );
   };
 
-  const request = () => {
-    if (!user) {
-      showAuth("signin", submit, "Sign in to request this booking. Your choices are kept.");
-      return;
-    }
-    submit();
-  };
+  const request = () =>
+    gate(submit, () => showAuth("signin", submit, "Sign in to request this booking. Your choices are kept."));
 
   if (booked) {
     return (
@@ -396,8 +391,8 @@ export default function ArtisanPage({ params }: { params: Promise<{ slug: string
               Your booking
             </h2>
             {summary}
-            <Button onClick={request} disabled={!ready || createBooking.isPending} size="lg" className="mt-5 w-full">
-              {createBooking.isPending && <Loader2 className="animate-spin" aria-hidden />}
+            <Button onClick={request} disabled={!ready || checking || createBooking.isPending} size="lg" className="mt-5 w-full">
+              {(checking || createBooking.isPending) && <Loader2 className="animate-spin" aria-hidden />}
               Request booking
             </Button>
             <p className="mt-3 text-[12px] tracking-[-0.017em] text-muted">No payment online. You pay the artisan after your appointment.</p>
@@ -420,8 +415,8 @@ export default function ArtisanPage({ params }: { params: Promise<{ slug: string
               {dayInfo && slot ? ` · ${dayInfo.weekday} ${to12h(slot)}` : ""}
             </p>
           </div>
-          <Button onClick={request} disabled={!ready || createBooking.isPending} className="shrink-0">
-            {createBooking.isPending && <Loader2 className="animate-spin" aria-hidden />}
+          <Button onClick={request} disabled={!ready || checking || createBooking.isPending} className="shrink-0">
+            {(checking || createBooking.isPending) && <Loader2 className="animate-spin" aria-hidden />}
             Request
           </Button>
         </div>

@@ -61,6 +61,7 @@ function ArtisanForm({ existing }: { existing?: Artisan }) {
     if (!craft.trim()) errs.craft = "Name your main craft, like knotless braids or bridal makeup.";
     if (!/^\d+$/.test(priceFrom.trim()) || Number(priceFrom) <= 0) errs.price_from = "Enter your starting price in naira.";
     if (!location.trim()) errs.location = mode === "home" ? "Enter the area you work from." : "Enter your studio address.";
+    if (!city.trim()) errs.city = "Enter your city, for example Lagos.";
     if (!area.trim()) errs.area = "Enter your neighbourhood, for example Lekki or Wuse II.";
     setErrors(errs);
     if (Object.keys(errs).length) return;
@@ -132,8 +133,8 @@ function ArtisanForm({ existing }: { existing?: Artisan }) {
         <Field id="price_from" label="Starting price (₦)" error={errors.price_from}>
           <Input id="price_from" inputMode="numeric" value={priceFrom} onChange={e => setPriceFrom(e.target.value)} placeholder="15000" aria-invalid={Boolean(errors.price_from)} />
         </Field>
-        <Field id="city" label="City">
-          <Input id="city" value={city} onChange={e => setCity(e.target.value)} placeholder="Lagos" />
+        <Field id="city" label="City" error={errors.city}>
+          <Input id="city" value={city} onChange={e => setCity(e.target.value)} placeholder="Lagos" aria-invalid={Boolean(errors.city)} />
         </Field>
         <Field id="area" label="Area" error={errors.area}>
           <Input id="area" value={area} onChange={e => setArea(e.target.value)} placeholder="Lekki Phase 1" aria-invalid={Boolean(errors.area)} />

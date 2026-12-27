@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiFetch } from "@/lib/api";
+import { ApiError, apiFetch } from "@/lib/api";
 
 /* ── Schemas ─────────────────────────────────────────────────── */
 
@@ -136,7 +136,11 @@ export function useMessages(convId: string | null) {
   return useQuery({
     queryKey: ["messages", convId],
     enabled: Boolean(convId),
-    queryFn: () => fetchMessages(convId!),
+    // A chat with someone new doesn't exist until the first message is sent.
+    queryFn: () => fetchMessages(convId!).catch(e => {
+      if (e instanceof ApiError && e.status === 404) return [];
+      throw e;
+    }),
   });
 }
 

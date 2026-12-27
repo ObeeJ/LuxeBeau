@@ -2,12 +2,13 @@ import { Suspense } from "react";
 import SiteShell, { Container } from "@/components/site/shell";
 import { ProfilePage } from "@/components/social/profile-page";
 
-export default function PublicProfileRoute({ params }: { params: { handle: string } }) {
+export default async function PublicProfileRoute({ params }: { params: Promise<{ handle: string }> }) {
+  const { handle } = await params;
   return (
     <SiteShell>
       <Container className="py-8">
         <Suspense fallback={<ProfileSkeleton />}>
-          <ProfilePage handle={params.handle} />
+          <ProfilePage handle={handle} />
         </Suspense>
       </Container>
     </SiteShell>

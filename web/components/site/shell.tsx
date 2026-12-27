@@ -219,7 +219,7 @@ export default function SiteShell({ children, footer = true }: { children: React
       <SideRail />
       <MobileTopBar />
       <div className="flex min-h-dvh flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0 md:pl-24">
-        <div className="flex-1">{children}</div>
+        <main className="flex-1">{children}</main>
         {footer && <SiteFooter />}
       </div>
       <MobileTabBar />

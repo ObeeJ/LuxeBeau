@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadError } from "@/components/site/states";
 import { usePublicProfile } from "@/lib/social";
+import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -66,6 +67,16 @@ export function ProfilePage({ handle }: { handle: string }) {
             <Skeleton className="h-4 w-48 rounded-full" />
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (q.error instanceof ApiError && q.error.status === 404) {
+    return (
+      <div className="py-16 text-center">
+        <h1 className="t-display">Profile not found</h1>
+        <p className="mt-2 text-[16px] text-muted">This person may have changed their handle.</p>
+        <Button asChild className="mt-5"><Link href="/">Go to LuxeBeau</Link></Button>
       </div>
     );
   }

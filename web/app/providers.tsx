@@ -22,8 +22,12 @@ function SessionSync() {
     }
     fetchSessionUser().then(user => {
       if (!active) return;
-      if (user) useAuth.getState().signIn(user);
-      else useAuth.getState().signOut();
+      if (user === "unknown") {
+        // Show the signed-out view for now, but don't record it: the next page load asks again.
+        if (useAuth.getState().status === "loading") useAuth.setState({ user: null, status: "signedOut" });
+      } else if (user) useAuth.getState().signIn(user);
+      // A slow "not signed in" answer must not undo a sign-in made meanwhile.
+      else if (useAuth.getState().status === "loading") useAuth.getState().signOut();
     });
     return () => {
       active = false;
