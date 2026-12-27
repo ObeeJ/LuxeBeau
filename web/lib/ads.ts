@@ -7,7 +7,7 @@ import { formatNaira } from "@/lib/format";
    Wire shapes follow api-go/internal/promotion (snake_case, money in KOBO).
    An ad starts "pending" and only goes live after it is paid. */
 
-export type AdPlanId = "7_days" | "30_days" | "annual" | "launch";
+export type AdPlanId = "7_days" | "30_days" | "annual" | "launch" | "weekly";
 export type AdTargetType = "product" | "storefront" | "artisan";
 
 export const AD_TARGETS: { id: AdTargetType; label: string; hint: string }[] = [
@@ -26,13 +26,13 @@ export const FALLBACK_PLANS: AdPlan[] = [
 
 export type AdPlan = { id: AdPlanId; amountKobo: number; days: number; tag: string };
 
-export const adPlanIdSchema = z.enum(["7_days", "30_days", "annual", "launch"]);
+export const adPlanIdSchema = z.enum(["7_days", "30_days", "annual", "launch", "weekly"]);
 
-/* While the shop is new the only ad is a free week, a few in all. Paid plans open
-   later (ADS_PAID_OPEN on the API). Without this answer we never show a price. */
+/* While the shop is new there is a free week, a few in all, then a small weekly
+   price. The full plans open at 1,000 members (the API decides). Without this answer we never show a price. */
 export const adOfferSchema = z
-  .object({ paid_open: z.boolean(), launch: z.object({ days: z.number(), spots: z.number(), left: z.number() }) })
-  .transform(o => ({ paidOpen: o.paid_open, ...o.launch }));
+  .object({ paid_open: z.boolean(), launch: z.object({ days: z.number(), spots: z.number(), left: z.number() }), weekly: z.object({ amount_kobo: z.number().int().positive(), days: z.number().int().positive() }) })
+  .transform(o => ({ paidOpen: o.paid_open, ...o.launch, weekly: { id: "weekly", amountKobo: o.weekly.amount_kobo, days: o.weekly.days, tag: "Starter week" } as AdPlan }));
 export type AdOffer = z.infer<typeof adOfferSchema>;
 
 const planEntrySchema = z.object({
@@ -61,6 +61,8 @@ export const myAdSchema = z.object({
   title: z.string(),
   image_url: z.string().optional().default(""),
   link_url: z.string().optional().default(""),
+  target_id: z.string().optional().default(""),
+  tagline: z.string().optional().default(""),
   plan: z.string(),
   amount_kobo: z.number().int(),
   status: z.string(),
@@ -115,10 +117,20 @@ export function durationLabel(days: number): string {
 
 export function planLabel(id: string): string {
   if (id === "launch") return "Free launch week";
+  if (id === "weekly") return "Extra week";
   if (id === "7_days") return "7 days";
   if (id === "30_days") return "30 days";
   if (id === "annual") return "Annual";
   return id;
+}
+
+/** An ad's state right now: a renewal can be paid before it starts, and an ad past its
+    end date is over even though the record still says "active". */
+export function adStatusNow(ad: Pick<MyAd, "status" | "starts_at" | "expires_at">, now = Date.now()): string {
+  if (ad.status !== "active") return ad.status;
+  if (ad.expires_at && Date.parse(ad.expires_at) <= now) return "expired";
+  if (ad.starts_at && Date.parse(ad.starts_at) > now) return "scheduled";
+  return "active";
 }
 
 export type AdStatusInfo = { label: string; hint: string; tone: "live" | "wait" | "off" };
@@ -127,6 +139,8 @@ export function adStatusInfo(status: string): AdStatusInfo {
   switch (status) {
     case "active":
       return { label: "Live", hint: "Your ad is showing to shoppers.", tone: "live" };
+    case "scheduled":
+      return { label: "Paid, starts next", hint: "This week starts when your current one ends.", tone: "wait" };
     case "pending":
       return { label: "Awaiting payment", hint: "Pay to put this ad live.", tone: "wait" };
     case "paused":

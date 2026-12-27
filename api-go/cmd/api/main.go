@@ -21,8 +21,8 @@ import (
 	"luxebeau/internal/auth"
 	"luxebeau/internal/booking"
 	"luxebeau/internal/catalog"
-	"luxebeau/internal/domain"
 	"luxebeau/internal/dbguard"
+	"luxebeau/internal/domain"
 	"luxebeau/internal/escrow"
 	"luxebeau/internal/influencer"
 	"luxebeau/internal/jobs"
@@ -173,13 +173,8 @@ func main() {
 		DevDir:      os.Getenv("MAIL_DEV_DIR"),
 	}, logger)
 
-	// Product and artisan photos (Cloudflare Images direct uploads)
-	images := media.New(media.Config{
-		AccountID:   os.Getenv("CF_ACCOUNT_ID"),
-		APIToken:    os.Getenv("CF_IMAGES_API_TOKEN"),
-		AccountHash: os.Getenv("CF_IMAGES_ACCOUNT_HASH"),
-		Variant:     os.Getenv("CF_IMAGES_VARIANT"),
-	})
+	// Photos (our own store: workers/media)
+	images := media.New(media.Config{BaseURL: os.Getenv("MEDIA_URL"), Secret: os.Getenv("MEDIA_SECRET")})
 
 	// Services (business logic layer)
 	authService := auth.NewService(db, userRepo, walletRepo, mailer, auth.Config{
@@ -482,9 +477,9 @@ func main() {
 		// Staff (admin) accounts review and settle; they never sell, advertise or
 		// withdraw, so nobody can judge a dispute they profit from.
 
-		// Photo uploads (direct to Cloudflare Images) for partners
-		protected.POST("/me/uploads/image", auth.RequireRole("seller", "artisan"), rateLimiter.RateLimit(1, 10), images.UploadHandler(logger))
-		protected.POST("/me/profile/avatar", rateLimiter.RateLimit(1, 10), images.AvatarUploadHandler(logger))
+		// Photo uploads for partners
+		protected.POST("/me/uploads/image", auth.RequireRole("seller", "artisan"), rateLimiter.RateLimit(1, 10), images.UploadHandler("file", logger))
+		protected.POST("/me/profile/avatar", rateLimiter.RateLimit(1, 10), images.UploadHandler("avatar", logger))
 
 		// ── Escrow (held funds + B2B2C escrow links) ─────────
 		protected.GET("/escrows", escrowHandler.List)

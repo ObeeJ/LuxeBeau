@@ -20,8 +20,9 @@ export function isCacheable(method, pathname) {
 }
 
 // How long the edge may serve an answer, then keep serving it while it refreshes
-// in the background. Browsers keep it briefly too.
-export const CACHE_CONTROL = "public, max-age=30, s-maxage=300, stale-while-revalidate=3600";
+// in the background. Kept to about a minute in all, so a new product shows and a
+// sold-out or suspended one goes quickly, even when the shop is quiet.
+export const CACHE_CONTROL = "public, max-age=15, s-maxage=30, stale-while-revalidate=30";
 
 /** Only `Accept` goes upstream: no cookies, no Authorization, no custom headers. */
 export function upstreamHeaders(incoming) {

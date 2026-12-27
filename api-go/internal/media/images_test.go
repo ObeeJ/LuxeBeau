@@ -3,14 +3,16 @@ package media
 import "testing"
 
 func TestValidURL(t *testing.T) {
-	img := New(Config{AccountHash: "abc123"})
-	ok := []string{"", "https://imagedelivery.net/abc123/2cdc28f0-017a/public"}
+	const id = "2cdc28f0-017a-4b1e-9d5c-0a1b2c3d4e5f"
+	img := New(Config{BaseURL: "https://media.example.com/"})
+	ok := []string{"", "https://media.example.com/i/" + id + ".jpg"}
 	bad := []string{
-		"https://imagedelivery.net/other/2cdc28f0/public",
-		"http://imagedelivery.net/abc123/x/public",
-		"https://evil.example/abc123/x/public",
-		"https://imagedelivery.net/abc123/x/public?track=1",
-		"https://imagedelivery.net/abc123/x/y/public",
+		"https://media.example.com.evil.example/i/" + id + ".jpg",
+		"http://media.example.com/i/" + id + ".jpg",
+		"https://evil.example/i/" + id + ".jpg",
+		"https://media.example.com/i/" + id + ".jpg?track=1",
+		"https://media.example.com/i/../" + id + ".jpg",
+		"https://media.example.com/i/x.svg",
 		"javascript:alert(1)",
 	}
 	for _, u := range ok {
@@ -23,7 +25,7 @@ func TestValidURL(t *testing.T) {
 			t.Errorf("accepted %q", u)
 		}
 	}
-	if New(Config{}).ValidURL("https://imagedelivery.net/abc123/x/public") {
-		t.Error("unconfigured account accepted an image URL")
+	if New(Config{}).ValidURL("/i/" + id + ".jpg") {
+		t.Error("an unconfigured store accepted an image address")
 	}
 }

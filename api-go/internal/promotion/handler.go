@@ -77,7 +77,7 @@ func (h *Handler) CreatePromotion(c *gin.Context) {
 	ad, err := h.service.CreatePromotion(c.Request.Context(), merchantID, input)
 	if err != nil {
 		h.logger.Warn("create promotion failed", slog.Any("error", err))
-		if errors.Is(err, ErrNotApproved) || errors.Is(err, ErrPaidClosed) || errors.Is(err, ErrLaunchUsed) || errors.Is(err, ErrLaunchFull) {
+		if errors.Is(err, ErrNotApproved) || errors.Is(err, ErrPaidClosed) || errors.Is(err, ErrIntroOver) || errors.Is(err, ErrLaunchUsed) || errors.Is(err, ErrLaunchFull) {
 			h.respondAdError(c, "create promotion", "", err)
 			return
 		}
@@ -123,7 +123,9 @@ func (h *Handler) respondAdError(c *gin.Context, action, adID string, err error)
 	case errors.Is(err, ErrNotApproved):
 		response.Fail(c, http.StatusForbidden, "NOT_APPROVED", "Your account must be approved before you can run ads.")
 	case errors.Is(err, ErrPaidClosed):
-		response.Conflict(c, "Paid ads aren't open yet.")
+		response.Conflict(c, "That plan isn't open yet.")
+	case errors.Is(err, ErrIntroOver):
+		response.Conflict(c, "The starter offer has ended. Please choose one of the current plans.")
 	case errors.Is(err, ErrLaunchUsed):
 		response.Conflict(c, "You've already had your free week.")
 	case errors.Is(err, ErrLaunchFull):
@@ -170,6 +172,7 @@ func (h *Handler) PricingInfo(c *gin.Context) {
 	response.OK(c, gin.H{
 		"paid_open": !launchOnly,
 		"launch":    gin.H{"days": domain.LaunchDays, "spots": domain.LaunchSpots, "left": left},
+		"weekly":    gin.H{"amount_kobo": domain.AdPriceWeeklyKobo, "days": domain.WeeklyDays, "until_members": domain.FullAdsMembers},
 		"pricing": gin.H{
 			"7_days": gin.H{
 				"amount_kobo": domain.AdPrice7DaysKobo,

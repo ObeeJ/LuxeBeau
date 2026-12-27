@@ -21,11 +21,20 @@ const (
 	// PlanLaunch is a free first week, offered while the shop is too new for an
 	// ad to be worth paying for.
 	PlanLaunch PromotionPlan = "launch"
+	// PlanWeekly keeps an ad up after the free week, at a starter price, until
+	// the full ads programme opens.
+	PlanWeekly PromotionPlan = "weekly"
 )
 
 const (
 	LaunchDays  = 7
 	LaunchSpots = 10
+
+	AdPriceWeeklyKobo int64 = 50000 // ₦500 for 7 days
+	WeeklyDays              = 7
+	// FullAdsMembers is how many people must have joined before the full ads
+	// programme (7 days, 30 days, a year) opens by itself.
+	FullAdsMembers = 1000
 )
 
 type PromotionType string

@@ -94,6 +94,7 @@ export function planLabel(plan: string): string {
   if (plan === "7_days") return "7 days";
   if (plan === "30_days") return "30 days";
   if (plan === "launch") return "Free launch week";
+  if (plan === "weekly") return "Extra week";
   if (plan === "annual") return "Annual";
   return plan || "Unknown";
 }

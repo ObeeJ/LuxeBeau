@@ -1,11 +1,11 @@
-import {
+import { adStatusNow,
   FALLBACK_PLANS, perDayNaira, savingPercent, adStatusInfo, canPayFromWallet, createAdResponseSchema, draftSignature, durationLabel,
   formatKobo, isSafeImageUrl, isSafeLinkUrl, myAdsResponseSchema, pricingResponseSchema, toCreateBody,
   validateDraft, waitUntilActive, walletShortfallKobo, type AdDraft, type MyAd,
 } from "./ads";
 
 const draft: AdDraft = { type: "storefront", targetId: " shop ", title: " Hi ", tagline: "", imageUrl: "https://x.test/a.png", linkUrl: "", plan: "30_days" };
-const ad = (o: Partial<MyAd>): MyAd => ({ id: "a1", type: "product", title: "t", image_url: "", link_url: "", plan: "7_days", amount_kobo: 500000, status: "pending", clicks_count: 0, impressions_count: 0, ...o });
+const ad = (o: Partial<MyAd>): MyAd => ({ id: "a1", type: "product", title: "t", image_url: "", link_url: "", target_id: "shop", tagline: "", plan: "7_days", amount_kobo: 500000, status: "pending", clicks_count: 0, impressions_count: 0, ...o });
 
 describe("ads pure logic", () => {
   it("formats kobo as naira", () => {
@@ -69,5 +69,13 @@ describe("plan arithmetic", () => {
   });
   it("compares every plan with the weekly one", () => {
     expect([week, month, year].map(p => savingPercent(p, FALLBACK_PLANS))).toEqual([0, 30, 54]);
+  });
+
+  it("tells a running ad from one that is over or waiting its turn", () => {
+    const now = Date.parse("2027-01-10T00:00:00Z"), at = (a: string, b: string, status = "active") => adStatusNow({ status, starts_at: a, expires_at: b }, now);
+    expect(at("2027-01-05T00:00:00Z", "2027-01-12T00:00:00Z")).toBe("active");
+    expect(at("2027-01-01T00:00:00Z", "2027-01-08T00:00:00Z")).toBe("expired");
+    expect(at("2027-01-12T00:00:00Z", "2027-01-19T00:00:00Z")).toBe("scheduled");
+    expect(at("2027-01-05T00:00:00Z", "2027-01-12T00:00:00Z", "pending")).toBe("pending");
   });
 });

@@ -8,7 +8,7 @@ import {
   CheckCircle2,
   Naira,
   ShieldCheck,
-  Sparkles,
+  Megaphone,
 } from "@/components/icons";
 import { useFeaturedAds, useRecordAdClick } from "@/lib/queries";
 import { type FeaturedAd } from "@/lib/api";
@@ -183,7 +183,7 @@ export function FeaturedSpotlight() {
               href="/advertise"
               className="lb-press inline-flex h-13 items-center gap-2 rounded-full border border-hairline bg-surface px-6 text-[14px] font-semibold text-ink shadow-pill hover:bg-canvas transition-colors duration-150"
             >
-              <Sparkles className="h-4 w-4 text-brand" aria-hidden />
+              <Megaphone className="h-4 w-4 text-brand" aria-hidden />
               Feature your brand
             </Link>
           </div>

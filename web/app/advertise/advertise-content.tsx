@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import SiteShell, { Container } from "@/components/site/shell";
-import { ArrowRight, Check, ShieldCheck, Sparkles, Star } from "@/components/icons";
+import { ArrowRight, Check, ShieldCheck, Star, LayoutGrid } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { FALLBACK_PLANS, durationLabel, formatKobo, perDayNaira, savingPercent, useAdOffer, useAdPricing, type AdPlanId } from "@/lib/ads";
 import { formatNaira } from "@/lib/format";
@@ -18,15 +18,16 @@ const FIT: Partial<Record<AdPlanId, string>> = {
 };
 
 const STEPS = [
-  { icon: Sparkles, title: "You choose what to show", text: "Your storefront, one product, or your services. Add a picture and a short line." },
+  { icon: LayoutGrid, title: "You choose what to show", text: "Your storefront, one product, or your services. Add a picture and a short line." },
   { icon: Star, title: "Brands take turns", text: "The spotlight sits right under the main banner. If several brands are running, each visit starts with a different one, so everyone gets a fair share." },
   { icon: ShieldCheck, title: "You see the real numbers", text: "Your studio counts a view only when your brand was the one on show, and every tap on it." },
 ];
 
 const LAUNCH_FAQ = [
-  ["Why is it free?", "We are new. An ad is only worth paying for when enough people see it, so we won't charge until they do."],
+  ["Why is it free?", "We are new, and you are helping us start. We would rather you see what the spotlight does for you before you pay for anything."],
   ["What do you ask in return?", "Share your LuxeBeau link with your own customers. The more brands do it, the more shoppers everyone meets."],
-  ["What happens after my week?", "It stops by itself. We never ask for a card. Your shop stays open, and your views and taps stay in your studio."],
+  ["What happens after my week?", "It stops by itself, and the free week never needs a card. Your shop stays open, and your views and taps stay in your studio. To keep your ad up, pay ₦500 for each extra week. Renew early and you lose no days."],
+  ["Will the price stay at ₦500?", "Until LuxeBeau has 1,000 members. After that our full ads programme opens, with longer plans. Any week you have already paid for runs to its end."],
   ["Who can have one?", "Sellers and artisans our team has approved, one free week per business."],
 ] as const;
 
@@ -65,12 +66,12 @@ export default function AdvertiseContent() {
           <div className="lb-rise mt-10 flex flex-col gap-6 rounded-[32px] bg-brand p-6 text-surface shadow-glow sm:p-9 md:flex-row md:items-center md:justify-between">
             <div className="max-w-[560px]">
               <p className="text-[34px] font-extrabold leading-[1.02] tracking-[-0.045em] sm:text-[46px]">
-                {full ? "All the free weeks are taken" : "Your first week is on us"}
+                {full ? "A week in the spotlight for ₦500" : "Your first week is on us"}
               </p>
               <p className="mt-3 text-[16px] leading-relaxed text-surface/85">
                 {full
-                  ? "Paid places will open when enough people visit to make them worth it. Open your shop now and you'll be ready."
-                  : "Seven days in the spotlight, free, for the first ten approved businesses. No card needed."}
+                  ? "The ten free weeks are taken, but the starter price is open to every approved seller and artisan until we have 1,000 members."
+                  : "Seven days in the spotlight, free, for the first ten approved businesses. No card needed. After that, keep it going for ₦500 a week."}
               </p>
               {offer.data && !full && (
                 <div className="mt-5">
@@ -83,9 +84,9 @@ export default function AdvertiseContent() {
                 </div>
               )}
             </div>
-            {!staff && !(full && partner) && (
+            {!staff && (
               <Button asChild size="lg" className="shrink-0 bg-surface text-brand hover:bg-brand-wash">
-                <Link href={href}>{partner ? "Claim my free week" : "Open a shop"} <ArrowRight aria-hidden /></Link>
+                <Link href={href}>{!partner ? "Open a shop" : full ? "Get a week for ₦500" : "Claim my free week"} <ArrowRight aria-hidden /></Link>
               </Button>
             )}
           </div>

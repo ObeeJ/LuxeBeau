@@ -10,7 +10,6 @@ import {
   Eye,
   Globe,
   Palette,
-  Sparkles,
   Store,
   Upload,
   AlertCircle,
@@ -372,7 +371,7 @@ export function StorefrontEditor({ role, hasItems }: StorefrontEditorProps) {
                 onClick={handleExtractFromLogo}
                 className="gap-1.5 text-xs"
               >
-                <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Use Colour from Logo
+                <Palette className="h-3.5 w-3.5 text-brand" aria-hidden /> Use Colour from Logo
               </Button>
             )}
 

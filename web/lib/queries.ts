@@ -691,22 +691,42 @@ export function useAdminDeleteProduct() {
   });
 }
 
-/* ── Photo upload: POST /me/uploads/image returns a one-time Cloudflare
-   Images URL; the browser uploads the file there directly. ── */
-const uploadSchema = z.object({ upload: z.object({ upload_url: z.string().url(), image_url: z.string().url() }) });
+/* ── Photo upload: POST /me/uploads/image checks, shrinks and stores the photo
+   and returns its address. ── */
+const uploadSchema = z.object({ upload: z.object({ image_url: z.string().url() }) });
 
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
+/* Shrinks a photo on the phone before sending, so it uploads quickly on mobile data.
+   If the browser cannot read it, the original goes and the API decides. */
+async function shrinkPhoto(file: File, edge = 1600): Promise<Blob> {
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const k = Math.min(1, edge / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bmp.width * k));
+    canvas.height = Math.max(1, Math.round(bmp.height * k));
+    const g = canvas.getContext("2d");
+    if (!g) return file;
+    g.fillStyle = "#fff"; // a JPEG has no see-through parts
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close();
+    return (await new Promise<Blob | null>(done => canvas.toBlob(done, "image/jpeg", 0.88))) ?? file;
+  } catch {
+    return file;
+  }
+}
 
 export function useImageUpload() {
   return useMutation({
     mutationFn: async (file: File) => {
       if (!file.type.startsWith("image/")) throw new ApiError("BAD_FILE", "Choose a JPG, PNG or WebP image.", 400);
-      if (file.size > MAX_IMAGE_BYTES) throw new ApiError("BAD_FILE", "Images must be 10 MB or smaller.", 400);
-      const { upload } = await apiFetch("/me/uploads/image", uploadSchema, { method: "POST" });
+      const photo = await shrinkPhoto(file);
+      if (photo.size > MAX_IMAGE_BYTES) throw new ApiError("BAD_FILE", "Images must be 10 MB or smaller.", 400);
       const form = new FormData();
-      form.append("file", file);
-      const res = await fetch(upload.upload_url, { method: "POST", body: form });
-      if (!res.ok) throw new ApiError("UPLOAD_FAILED", "The upload didn't finish. Please try again.", res.status);
+      form.append("file", photo, "photo.jpg");
+      const { upload } = await apiFetch("/me/uploads/image", uploadSchema, { method: "POST", body: form });
       return upload.image_url;
     },
   });

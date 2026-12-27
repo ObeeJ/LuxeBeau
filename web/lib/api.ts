@@ -99,7 +99,9 @@ export async function apiFetch<T>(
   // Adding it to reads would make the browser send an extra preflight round
   // trip to the API before every new address, which is slow on mobile data.
   if (method !== "GET") headers[CSRF_HEADER] = "web";
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // A form with a file sets its own type, which must include the browser's separator.
+  const form = body instanceof FormData;
+  if (body !== undefined && !form) headers["Content-Type"] = "application/json";
 
   // Public catalogue reads are answered from Cloudflare's nearest location when
   // the edge cache is configured. They carry no cookies, so they are the same for
@@ -131,7 +133,7 @@ export async function apiFetch<T>(
         method,
         headers,
         credentials: "include",
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        body: form ? body : body !== undefined ? JSON.stringify(body) : undefined,
         signal,
       });
     } catch {

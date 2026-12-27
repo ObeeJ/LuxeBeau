@@ -53,6 +53,7 @@ function submitError(e: unknown): Notice {
   if (e instanceof ApiError) {
     if (e.code === "KYC_REQUIRED") return { kind: "error", text: "Complete identity verification before withdrawing.", verify: true };
     if (e.code === "PAYOUTS_UNAVAILABLE") return { kind: "error", text: "Bank withdrawals aren't switched on yet. Your money is safe in your wallet." };
+    if (e.code === "PAYOUT_REFUSED") return { kind: "error", text: e.message };
     if (e.status === 409) {
       return /already/i.test(e.message)
         ? { kind: "info", text: "This withdrawal was already submitted. Check your history below before trying again." }

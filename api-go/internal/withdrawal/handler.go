@@ -39,6 +39,9 @@ func (h *Handler) respond(c *gin.Context, what string, err error) {
 		response.BadRequest(c, "Minimum withdrawal is ₦1,000.")
 	case errors.Is(err, ErrAccountNotFound):
 		response.BadRequest(c, "We couldn't find that bank account. Check the account number and the bank.")
+	case errors.Is(err, ErrPayoutRefused):
+		h.logger.Warn(what+" refused by provider", slog.Any("error", err))
+		response.Fail(c, 422, "PAYOUT_REFUSED", "Our payment partner can't pay into that account right now. Nothing left your wallet. Try another account, or contact us if it keeps happening.")
 	case errors.Is(err, ErrNotConfigured):
 		response.Fail(c, 503, "PAYOUTS_UNAVAILABLE", "Bank withdrawals aren't available yet. Your money is safe in your wallet.")
 	default:

@@ -9,8 +9,8 @@ import { useImageUpload } from "@/lib/queries";
 import { getFriendlyErrorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 
-/* Photo picker: uploads straight to Cloudflare Images and reports the
-   delivery URL. The API only accepts URLs from LuxeBeau's image account. */
+/* Photo picker: sends the photo to the API and reports its address. Products only
+   accept photos from LuxeBeau's own store. */
 export function ImageField({
   value,
   onChange,

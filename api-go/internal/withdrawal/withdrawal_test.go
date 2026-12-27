@@ -465,3 +465,19 @@ func TestPaystackClient_SpeaksPaystacksLanguage(t *testing.T) {
 		t.Error("an empty key must not count as configured")
 	}
 }
+
+// Paystack refusing to pay an account is the provider's answer, not a crash: the
+// seller is told plainly. Our own key being wrong is still our fault.
+func TestPaystackClient_ARefusedAccountIsNotAServerError(t *testing.T) {
+	for code, refused := range map[int]bool{400: true, 403: true, 401: false, 429: false, 500: false} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(code)
+			_, _ = w.Write([]byte(`{"status":false,"message":"We can't make the transfer to this recipient at the moment"}`))
+		}))
+		_, err := newPaystackClient("sk_test_x", srv.URL).CreateRecipient(context.Background(), "Ada", "0000000000", "057")
+		srv.Close()
+		if err == nil || errors.Is(err, ErrPayoutRefused) != refused {
+			t.Errorf("HTTP %d: got %v, refused should be %v", code, err, refused)
+		}
+	}
+}

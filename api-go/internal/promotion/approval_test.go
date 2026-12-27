@@ -133,5 +133,47 @@ func TestLaunchWeek_FreeOnceEachTenInAll(t *testing.T) {
 
 	svc.SetLaunchOnly(false)
 	_, err = claim("s1", domain.PlanLaunch)
-	assert.Error(t, err, "the free week ends when paid ads open")
+	assert.ErrorIs(t, err, promotion.ErrIntroOver, "the free week ends when paid ads open")
+}
+
+// After the free week an ad can be kept up for ₦500 a week. A renewal starts when
+// the running week ends, and the full programme opens at a thousand members.
+func TestWeeklyRenewal_StartsWhenTheFreeWeekEnds(t *testing.T) {
+	db := setupTestDB(t)
+	svc := promotion.NewServiceWithDB(promotion.NewGormRepository(db), db, testLogger())
+	svc.SetLaunchOnly(true)
+	ctx := context.Background()
+	addSeller(t, db, "ada", true, "active")
+	in := promotion.CreatePromotionInput{Type: domain.PromotionTypeStorefront, TargetID: "shop", Title: "Shop", ImageURL: "/a.webp", Plan: domain.PlanLaunch}
+	free, err := svc.CreatePromotion(ctx, "ada", in)
+	require.NoError(t, err)
+
+	in.Plan = domain.PlanWeekly
+	for i := 1; i <= 2; i++ {
+		var last domain.FeaturedAd
+		ad, err := svc.CreatePromotion(ctx, "ada", in)
+		require.NoError(t, err)
+		require.EqualValues(t, 50000, ad.AmountKobo)
+		require.Equal(t, domain.PromotionStatusPending, ad.Status, "nothing runs before it is paid")
+		out, err := svc.ConfirmPayment(ctx, domain.PaymentNotice{Provider: "paystack", Reference: ad.ID, Amount: 50000, Currency: "NGN", Succeeded: true})
+		require.NoError(t, err)
+		require.Equal(t, domain.PaymentMarkedPaid, out)
+		require.NoError(t, db.First(&last, "id = ?", ad.ID).Error)
+		assert.WithinDuration(t, free.ExpiresAt.AddDate(0, 0, 7*(i-1)), last.StartsAt, time.Second, "week %d follows the one before", i)
+		assert.WithinDuration(t, free.ExpiresAt.AddDate(0, 0, 7*i), last.ExpiresAt, time.Second)
+	}
+
+	people := make([]domain.User, domain.FullAdsMembers)
+	for i := range people {
+		people[i] = domain.User{ID: fmt.Sprintf("member%d", i), Email: fmt.Sprintf("member%d@example.test", i), Phone: fmt.Sprintf("member%d", i), Role: "buyer", Status: "active"}
+	}
+	require.NoError(t, db.CreateInBatches(people, 50).Error)
+	intro, _, err := svc.LaunchOffer(ctx)
+	require.NoError(t, err)
+	assert.False(t, intro, "a thousand members open the full programme")
+	_, err = svc.CreatePromotion(ctx, "ada", in)
+	assert.ErrorIs(t, err, promotion.ErrIntroOver)
+	in.Plan = domain.Plan7Days
+	_, err = svc.CreatePromotion(ctx, "ada", in)
+	assert.NoError(t, err)
 }

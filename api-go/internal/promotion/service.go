@@ -52,6 +52,7 @@ var (
 	ErrBadAdLink           = errors.New("ads can only link to pages on LuxeBeau and use a secure image")
 	ErrNotApproved         = errors.New("your account must be approved before you can run ads")
 	ErrPaidClosed          = errors.New("paid ads are not open yet")
+	ErrIntroOver           = errors.New("the starter offer has ended; choose one of the current plans")
 	ErrLaunchUsed          = errors.New("you have already had your free launch week")
 	ErrLaunchFull          = errors.New("all the free launch weeks have been taken")
 	ErrAdTooLong           = errors.New("shorten the ad's title or text and try again")
@@ -118,6 +119,8 @@ func (s *Service) CalculatePlan(plan domain.PromotionPlan) (int64, time.Duration
 	switch plan {
 	case domain.PlanLaunch:
 		return 0, domain.LaunchDays * 24 * time.Hour, nil
+	case domain.PlanWeekly:
+		return domain.AdPriceWeeklyKobo, domain.WeeklyDays * 24 * time.Hour, nil
 	case domain.Plan7Days:
 		return domain.AdPrice7DaysKobo, 7 * 24 * time.Hour, nil
 	case domain.Plan30Days:
@@ -179,11 +182,16 @@ func (s *Service) CreatePromotion(ctx context.Context, merchantID string, input 
 	}
 
 	launch := input.Plan == domain.PlanLaunch
-	if s.launchOnly != launch {
-		if launch {
-			return nil, ErrLaunchFull
-		}
+	starter := launch || input.Plan == domain.PlanWeekly
+	intro, err := s.introOnly(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if intro && !starter {
 		return nil, ErrPaidClosed
+	}
+	if !intro && starter {
+		return nil, ErrIntroOver
 	}
 
 	ad := &domain.FeaturedAd{
@@ -221,14 +229,44 @@ func (s *Service) CreatePromotion(ctx context.Context, merchantID string, input 
 	return ad, nil
 }
 
-// SetLaunchOnly offers only the free launch week. Paid plans stay closed until
-// the home page has enough visitors to be worth paying for (ADS_PAID_OPEN=true).
+// SetLaunchOnly offers only the starter plans (the free launch week, then the
+// weekly price) until FullAdsMembers people have joined. ADS_PAID_OPEN=true opens
+// the full programme sooner.
 func (s *Service) SetLaunchOnly(on bool) { s.launchOnly = on }
 
-// LaunchOffer reports whether only the free week is on offer and how many are left.
-func (s *Service) LaunchOffer(ctx context.Context) (launchOnly bool, left int64, err error) {
+// introOnly reports whether the shop is still too small for the full ads programme.
+func (s *Service) introOnly(ctx context.Context) (bool, error) {
 	if !s.launchOnly || s.db == nil {
-		return s.launchOnly, 0, nil
+		return s.launchOnly, nil
+	}
+	var members int64
+	if err := s.db.WithContext(ctx).Model(&domain.User{}).Where("role IN ?", []string{"buyer", "seller", "artisan"}).Count(&members).Error; err != nil {
+		return true, fmt.Errorf("count members: %w", err)
+	}
+	return members < domain.FullAdsMembers, nil
+}
+
+// startAfterCurrent is when a newly paid ad begins: straight away, or when the
+// partner's running ad for the same thing ends, so renewing early loses no days.
+func startAfterCurrent(tx *gorm.DB, ad *domain.FeaturedAd, now time.Time) (time.Time, error) {
+	var last []domain.FeaturedAd
+	err := tx.Where("merchant_id = ? AND type = ? AND target_id = ? AND id <> ? AND status = ? AND expires_at > ?",
+		ad.MerchantID, ad.Type, ad.TargetID, ad.ID, domain.PromotionStatusActive, now).
+		Order("expires_at DESC").Limit(1).Find(&last).Error
+	if err != nil {
+		return now, fmt.Errorf("find running ad: %w", err)
+	}
+	if len(last) == 0 {
+		return now, nil
+	}
+	return last[0].ExpiresAt, nil
+}
+
+// LaunchOffer reports whether only the starter plans are on offer and how many are left.
+func (s *Service) LaunchOffer(ctx context.Context) (launchOnly bool, left int64, err error) {
+	intro, err := s.introOnly(ctx)
+	if err != nil || !intro || s.db == nil {
+		return intro, 0, err
 	}
 	var used int64
 	if err := s.db.WithContext(ctx).Model(&domain.FeaturedAd{}).Where("plan = ?", domain.PlanLaunch).Count(&used).Error; err != nil {
@@ -343,13 +381,18 @@ func (s *Service) PayWithWallet(ctx context.Context, merchantID string, adID str
 		}
 
 		// 4. Activate ad
-		_, duration, _ := s.CalculatePlan(ad.Plan)
+		_, duration, err := s.CalculatePlan(ad.Plan)
+		if err != nil {
+			return err
+		}
 		ad.Status = domain.PromotionStatusActive
 		ad.PaidAt = &now
 		ad.PaymentMethod = "wallet"
 		ad.PaymentRef = "wallet-" + ad.ID
-		ad.StartsAt = now
-		ad.ExpiresAt = now.Add(duration)
+		if ad.StartsAt, err = startAfterCurrent(tx, &ad, now); err != nil {
+			return err
+		}
+		ad.ExpiresAt = ad.StartsAt.Add(duration)
 		ad.UpdatedAt = now
 
 		if err := tx.Save(&ad).Error; err != nil {
@@ -407,8 +450,12 @@ func (s *Service) ConfirmPayment(ctx context.Context, n domain.PaymentNotice) (d
 		current.PaidAt = &now
 		current.PaymentMethod = n.Provider
 		current.PaymentRef = n.Reference
-		current.StartsAt = now
-		current.ExpiresAt = now.Add(duration)
+		start, err := startAfterCurrent(tx, &current, now)
+		if err != nil {
+			return err
+		}
+		current.StartsAt = start
+		current.ExpiresAt = start.Add(duration)
 		current.UpdatedAt = now
 
 		if err := tx.Save(&current).Error; err != nil {

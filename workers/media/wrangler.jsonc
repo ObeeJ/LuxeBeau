@@ -1,0 +1,7 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "luxebeau-media",
+  "main": "src/index.js",
+  "compatibility_date": "2025-01-01",
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "luxebeau-media" }]
+}

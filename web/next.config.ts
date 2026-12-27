@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: "https",
-        hostname: "imagedelivery.net",
+        hostname: "luxebeau-media.ajayioba2000.workers.dev",
       },
     ],
   },

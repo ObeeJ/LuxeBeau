@@ -12,49 +12,40 @@ import (
 	"net/textproto"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
 
-type cfCapture struct {
-	slotsHeld   int // how many compression slots were taken while Cloudflare was receiving the file
+type storeCapture struct {
+	slotsHeld   int // how many compression slots were taken while the store was receiving the file
 	uploads     int
 	bytes       []byte
 	contentType string
+	path        string
 }
 
-// fakeCloudflare stands in for the Cloudflare Images API: one endpoint hands out
-// an upload URL, the other receives the file.
-func fakeCloudflare(t *testing.T, failUpload bool) (*Images, *cfCapture) {
+// fakeStore stands in for the photo store worker.
+func fakeStore(t *testing.T, fail bool) (*Images, *storeCapture) {
 	t.Helper()
-	cap := &cfCapture{}
-	mux := http.NewServeMux()
-	var srv *httptest.Server
-	mux.HandleFunc("/accounts/acct/images/v2/direct_upload", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{"success": true, "result": map[string]string{"id": "img123", "uploadURL": srv.URL + "/upload/one-time"}})
-	})
-	mux.HandleFunc("/upload/one-time", func(w http.ResponseWriter, r *http.Request) {
-		if failUpload {
+	cap := &storeCapture{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if fail {
 			http.Error(w, "boom", http.StatusInternalServerError)
 			return
 		}
-		f, hdr, err := r.FormFile("file")
-		if err != nil {
-			http.Error(w, "no file", http.StatusBadRequest)
+		if r.Method != http.MethodPut || r.Header.Get("Authorization") != "Bearer s3cret" {
+			http.Error(w, "no", http.StatusUnauthorized)
 			return
 		}
 		cap.uploads++
 		cap.slotsHeld = len(compressSlots)
-		cap.bytes, _ = io.ReadAll(f)
-		cap.contentType = hdr.Header.Get("Content-Type")
-		_ = json.NewEncoder(w).Encode(map[string]any{"success": true})
-	})
-	srv = httptest.NewServer(mux)
+		cap.bytes, _ = io.ReadAll(r.Body)
+		cap.contentType, cap.path = r.Header.Get("Content-Type"), r.URL.Path
+		w.WriteHeader(http.StatusCreated)
+	}))
 	t.Cleanup(srv.Close)
-	img := New(Config{AccountID: "acct", APIToken: "tok", AccountHash: "hash"})
-	img.baseURL = srv.URL
-	img.client = srv.Client()
-	return img, cap
+	return New(Config{BaseURL: srv.URL + "/", Secret: "s3cret"}), cap
 }
 
 func avatarRequest(t *testing.T, h gin.HandlerFunc, field, contentType string, data []byte) *httptest.ResponseRecorder {
@@ -82,8 +73,8 @@ func avatarRequest(t *testing.T, h gin.HandlerFunc, field, contentType string, d
 func quiet() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
 
 func TestAvatarUpload_CompressesThenStoresAndReturnsTheDeliveryURL(t *testing.T) {
-	imgs, cap := fakeCloudflare(t, false)
-	w := avatarRequest(t, imgs.AvatarUploadHandler(quiet()), "avatar", "image/jpeg", makeJPEG(2200, 1500))
+	imgs, cap := fakeStore(t, false)
+	w := avatarRequest(t, imgs.UploadHandler("avatar", quiet()), "avatar", "image/jpeg", makeJPEG(2200, 1500))
 	if w.Code != 200 {
 		t.Fatalf("status %d: %s", w.Code, w.Body.String())
 	}
@@ -95,17 +86,17 @@ func TestAvatarUpload_CompressesThenStoresAndReturnsTheDeliveryURL(t *testing.T)
 		} `json:"data"`
 	}
 	_ = json.Unmarshal(w.Body.Bytes(), &out)
-	if out.Data.Upload.ImageURL != "https://imagedelivery.net/hash/img123/public" {
+	if u := out.Data.Upload.ImageURL; !imgs.ValidURL(u) || !strings.HasSuffix(u, cap.path) {
 		t.Errorf("image_url = %q", out.Data.Upload.ImageURL)
 	}
 	if cap.slotsHeld != 0 || len(compressSlots) != 0 {
-		t.Errorf("compression slots held during the cloudflare upload: %d, after: %d; a slot is only for compressing and must be released before the slow network upload", cap.slotsHeld, len(compressSlots))
+		t.Errorf("compression slots held during the the photo store upload: %d, after: %d; a slot is only for compressing and must be released before the slow network upload", cap.slotsHeld, len(compressSlots))
 	}
 	if cap.uploads != 1 || cap.contentType != "image/jpeg" {
-		t.Fatalf("cloudflare got %d uploads, content type %q", cap.uploads, cap.contentType)
+		t.Fatalf("the photo store got %d uploads, content type %q", cap.uploads, cap.contentType)
 	}
 	if len(cap.bytes) > maxOutputBytes {
-		t.Errorf("sent %d bytes to cloudflare; it must be compressed to at most %d", len(cap.bytes), maxOutputBytes)
+		t.Errorf("sent %d bytes to the photo store; it must be compressed to at most %d", len(cap.bytes), maxOutputBytes)
 	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(cap.bytes))
 	if err != nil || cfg.Width > maxDimension || cfg.Height > maxDimension {
@@ -113,9 +104,9 @@ func TestAvatarUpload_CompressesThenStoresAndReturnsTheDeliveryURL(t *testing.T)
 	}
 }
 
-func TestAvatarUpload_RefusesBadRequestsWithoutCallingCloudflare(t *testing.T) {
-	imgs, cap := fakeCloudflare(t, false)
-	h := imgs.AvatarUploadHandler(quiet())
+func TestAvatarUpload_RefusesBadRequestsWithoutCallingThePhotoStore(t *testing.T) {
+	imgs, cap := fakeStore(t, false)
+	h := imgs.UploadHandler("avatar", quiet())
 	if w := avatarRequest(t, h, "", "", nil); w.Code != 400 {
 		t.Errorf("no file: status %d, want 400", w.Code)
 	}
@@ -126,17 +117,17 @@ func TestAvatarUpload_RefusesBadRequestsWithoutCallingCloudflare(t *testing.T) {
 		t.Errorf("huge file: status %d, want 413", w.Code)
 	}
 	if cap.uploads != 0 {
-		t.Errorf("cloudflare was called %d times for requests that should be refused", cap.uploads)
+		t.Errorf("the photo store was called %d times for requests that should be refused", cap.uploads)
 	}
 }
 
 func TestAvatarUpload_NotConfiguredAndProviderFailure(t *testing.T) {
 	notConfigured := New(Config{})
-	if w := avatarRequest(t, notConfigured.AvatarUploadHandler(quiet()), "avatar", "image/jpeg", makeJPEG(50, 50)); w.Code != 503 {
+	if w := avatarRequest(t, notConfigured.UploadHandler("avatar", quiet()), "avatar", "image/jpeg", makeJPEG(50, 50)); w.Code != 503 {
 		t.Errorf("not configured: status %d, want 503", w.Code)
 	}
-	imgs, _ := fakeCloudflare(t, true)
-	w := avatarRequest(t, imgs.AvatarUploadHandler(quiet()), "avatar", "image/jpeg", makeJPEG(50, 50))
+	imgs, _ := fakeStore(t, true)
+	w := avatarRequest(t, imgs.UploadHandler("avatar", quiet()), "avatar", "image/jpeg", makeJPEG(50, 50))
 	if w.Code != 502 || strings.Contains(w.Body.String(), "boom") {
 		t.Errorf("provider failure: status %d body %s; want 502 without leaking the provider's message", w.Code, w.Body.String())
 	}
@@ -145,7 +136,7 @@ func TestAvatarUpload_NotConfiguredAndProviderFailure(t *testing.T) {
 // Compressing a photo needs a lot of memory, so only a couple may run at once.
 // Extra requests are told to try again instead of piling up.
 func TestAvatarUpload_OnlyAFewPhotosAreProcessedAtOnce(t *testing.T) {
-	imgs, got := fakeCloudflare(t, false)
+	imgs, got := fakeStore(t, false)
 	for range cap(compressSlots) { // occupy every slot, as if that many uploads were in progress
 		compressSlots <- struct{}{}
 	}
@@ -154,8 +145,10 @@ func TestAvatarUpload_OnlyAFewPhotosAreProcessedAtOnce(t *testing.T) {
 			<-compressSlots
 		}
 	}()
-	w := avatarRequest(t, imgs.AvatarUploadHandler(quiet()), "avatar", "image/jpeg", makeJPEG(50, 50))
+	slotWait = 20 * time.Millisecond
+	defer func() { slotWait = 8 * time.Second }()
+	w := avatarRequest(t, imgs.UploadHandler("avatar", quiet()), "avatar", "image/jpeg", makeJPEG(50, 50))
 	if w.Code != http.StatusServiceUnavailable || got.uploads != 0 {
-		t.Errorf("status %d, uploads %d; want 503 and nothing sent to cloudflare while all slots are busy", w.Code, got.uploads)
+		t.Errorf("status %d, uploads %d; want 503 and nothing sent to the photo store while all slots are busy", w.Code, got.uploads)
 	}
 }

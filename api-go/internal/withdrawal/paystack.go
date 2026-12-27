@@ -109,6 +109,12 @@ func (p *paystackClient) CreateRecipient(ctx context.Context, name, accountNumbe
 		"type": "nuban", "name": name, "account_number": accountNumber,
 		"bank_code": bankCode, "currency": "NGN",
 	}, &data)
+	var ae *apiError
+	// A 401 is our own key being wrong and a 429 is us asking too fast; any other
+	// 4xx is Paystack saying it will not pay this account.
+	if errors.As(err, &ae) && ae.code/100 == 4 && ae.code != 401 && ae.code != 429 {
+		return "", fmt.Errorf("%w: %s", ErrPayoutRefused, ae.msg)
+	}
 	if err != nil {
 		return "", err
 	}

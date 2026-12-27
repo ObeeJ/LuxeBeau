@@ -44,6 +44,9 @@ var (
 	ErrNotConfigured = errors.New("bank payouts are not available yet")
 	// ErrAccountNotFound means the bank could not find that account.
 	ErrAccountNotFound = errors.New("bank account not found")
+	// ErrPayoutRefused means the payment provider will not pay this account. Nothing
+	// has moved: it is checked before the wallet is touched.
+	ErrPayoutRefused = errors.New("the payment provider refused this bank account")
 )
 
 const minWithdrawalKobo = 100_000 // ₦1,000

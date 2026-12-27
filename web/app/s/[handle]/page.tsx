@@ -12,7 +12,7 @@ import {
   Share2,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
+  Package,
   Store,
 } from "@/components/icons";
 import { ProductCard } from "@/components/site/catalog";
@@ -291,7 +291,7 @@ function SplitTemplate({ sf, owner, products, accent, onAccent }: any) {
               </div>
             )}
             <div className="flex items-center gap-2">
-              <Sparkles className="h-3.5 w-3.5" style={{ color: accent }} />
+              <Package className="h-3.5 w-3.5" style={{ color: accent }} />
               <span>{products.length} Products Curated</span>
             </div>
           </div>
