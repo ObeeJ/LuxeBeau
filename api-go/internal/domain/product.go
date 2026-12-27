@@ -30,6 +30,7 @@ type Product struct {
 type ProductRepository interface {
 	Create(ctx context.Context, prod *Product) error
 	GetByID(ctx context.Context, id uint) (*Product, error)
+	GetBySlug(ctx context.Context, slug string) (*Product, error)
 	List(ctx context.Context, category string, search string, limit, offset int) ([]Product, error)
 	Update(ctx context.Context, prod *Product) error
 	UpdateStock(ctx context.Context, id uint, change int) error
@@ -37,6 +38,7 @@ type ProductRepository interface {
 
 type ProductService interface {
 	GetProduct(ctx context.Context, id uint) (*Product, error)
+	GetProductBySlug(ctx context.Context, slug string) (*Product, error)
 	ListProducts(ctx context.Context, category string, search string, page, limit int) ([]Product, error)
 	CreateProduct(ctx context.Context, prod *Product) error
 }

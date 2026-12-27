@@ -111,7 +111,7 @@ func TestDisputeThenAdminRefund(t *testing.T) {
 	if _, err := s.Dispute(context.Background(), e.ID, buyer, "never arrived"); err != nil {
 		t.Fatal(err)
 	}
-	refunded, err := s.Resolve(context.Background(), e.ID, "refund")
+	refunded, err := s.Resolve(context.Background(), e.ID, "staff", "refund")
 	if err != nil {
 		t.Fatal(err)
 	}

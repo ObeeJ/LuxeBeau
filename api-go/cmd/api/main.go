@@ -473,13 +473,16 @@ func main() {
 			artisanGroup.DELETE("/slots/:id", studio.DeleteSlot)
 		}
 
+		// Staff (admin) accounts review and settle; they never sell, advertise or
+		// withdraw, so nobody can judge a dispute they profit from.
+
 		// Photo uploads (direct to Cloudflare Images) for partners
-		protected.POST("/me/uploads/image", auth.RequireRole("seller", "artisan", "admin"), rateLimiter.RateLimit(1, 10), images.UploadHandler(logger))
+		protected.POST("/me/uploads/image", auth.RequireRole("seller", "artisan"), rateLimiter.RateLimit(1, 10), images.UploadHandler(logger))
 		protected.POST("/me/profile/avatar", rateLimiter.RateLimit(1, 10), images.AvatarUploadHandler(logger))
 
 		// ── Escrow (held funds + B2B2C escrow links) ─────────
 		protected.GET("/escrows", escrowHandler.List)
-		protected.POST("/escrows", auth.RequireRole("seller", "artisan", "admin"), rateLimiter.RateLimit(1, 10), escrowHandler.Create)
+		protected.POST("/escrows", auth.RequireRole("seller", "artisan"), rateLimiter.RateLimit(1, 10), escrowHandler.Create)
 		protected.POST("/escrows/:id/claim", rateLimiter.RateLimit(2, 10), escrowHandler.ClaimLink)
 		protected.POST("/escrows/:id/verify", rateLimiter.RateLimit(2, 10), escrowHandler.VerifyLink)
 		protected.POST("/escrows/:id/delivered", escrowHandler.MarkDelivered)
@@ -491,7 +494,7 @@ func main() {
 
 		// ── Seller surface (own products + sales) ────────────
 		sellerGroup := protected.Group("/me")
-		sellerGroup.Use(auth.RequireRole("seller", "admin"))
+		sellerGroup.Use(auth.RequireRole("seller"))
 		{
 			sellerGroup.GET("/products", sellerHandler.ListProducts)
 			sellerGroup.POST("/products", sellerHandler.CreateProduct)
@@ -538,18 +541,18 @@ func main() {
 
 		// Wallets & Withdrawals
 		protected.GET("/wallets/me", authHandler.GetWallet)
-		protected.POST("/me/wallet/withdraw", auth.RequireRole("seller", "artisan", "admin"), withdrawalHandler.Initiate)
-		protected.POST("/me/wallet/resolve-account", auth.RequireRole("seller", "artisan", "admin"), rateLimiter.RateLimit(1, 5), withdrawalHandler.ResolveAccount)
-		protected.GET("/me/wallet/withdrawals", auth.RequireRole("seller", "artisan", "admin"), withdrawalHandler.List)
+		protected.POST("/me/wallet/withdraw", auth.RequireRole("seller", "artisan"), withdrawalHandler.Initiate)
+		protected.POST("/me/wallet/resolve-account", auth.RequireRole("seller", "artisan"), rateLimiter.RateLimit(1, 5), withdrawalHandler.ResolveAccount)
+		protected.GET("/me/wallet/withdrawals", auth.RequireRole("seller", "artisan"), withdrawalHandler.List)
 
-		// Promotions & Paid Ads (sellers, artisans, admin)
-		protected.POST("/me/promotions", auth.RequireRole("seller", "artisan", "admin"), promotionHandler.CreatePromotion)
-		protected.POST("/me/promotions/:id/pay-wallet", auth.RequireRole("seller", "artisan", "admin"), promotionHandler.PayAdWithWallet)
-		protected.GET("/me/promotions", auth.RequireRole("seller", "artisan", "admin"), promotionHandler.ListMyPromotions)
+		// Promotions & Paid Ads (sellers and artisans)
+		protected.POST("/me/promotions", auth.RequireRole("seller", "artisan"), promotionHandler.CreatePromotion)
+		protected.POST("/me/promotions/:id/pay-wallet", auth.RequireRole("seller", "artisan"), promotionHandler.PayAdWithWallet)
+		protected.GET("/me/promotions", auth.RequireRole("seller", "artisan"), promotionHandler.ListMyPromotions)
 
-		// ── Storefront configuration (sellers, artisans, admin) ──
+		// ── Storefront configuration (sellers and artisans) ──
 		sfGroup := protected.Group("/me/storefront")
-		sfGroup.Use(auth.RequireRole("seller", "artisan", "admin"))
+		sfGroup.Use(auth.RequireRole("seller", "artisan"))
 		{
 			sfGroup.GET("", storefrontHandler.GetMyStorefront)
 			sfGroup.POST("", storefrontHandler.SaveStorefront)

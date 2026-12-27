@@ -50,6 +50,7 @@ var (
 	ErrAdNotPaid           = errors.New("this ad has not been paid for")
 	ErrInvalidStatus       = errors.New("invalid status")
 	ErrBadAdLink           = errors.New("ads can only link to pages on LuxeBeau and use a secure image")
+	ErrNotApproved         = errors.New("your account must be approved before you can run ads")
 	ErrAdTooLong           = errors.New("shorten the ad's title or text and try again")
 )
 
@@ -57,6 +58,19 @@ var (
 // host ("//evil.example", "/\\evil.example") or a script.
 func sitePath(s string) bool {
 	return strings.HasPrefix(s, "/") && !strings.HasPrefix(s, "//") && !strings.ContainsAny(s, "\\\r\n\t")
+}
+
+// requireApproved turns away partners the public cannot see, so nobody pays for
+// an ad that would never be shown.
+func requireApproved(db *gorm.DB, merchantID string) error {
+	var n int64
+	if err := domain.OnSale(db.Model(&domain.User{})).Where("id = ?", merchantID).Count(&n).Error; err != nil {
+		return fmt.Errorf("check merchant approval: %w", err)
+	}
+	if n == 0 {
+		return ErrNotApproved
+	}
+	return nil
 }
 
 // creditPlatform adds money to the platform wallet and fails if the wallet row
@@ -152,6 +166,12 @@ func (s *Service) CreatePromotion(ctx context.Context, merchantID string, input 
 		return nil, ErrAdTooLong
 	}
 
+	if s.db != nil {
+		if err := requireApproved(s.db.WithContext(ctx), merchantID); err != nil {
+			return nil, err
+		}
+	}
+
 	ad := &domain.FeaturedAd{
 		ID:          uuid.New().String(),
 		MerchantID:  merchantID,
@@ -210,6 +230,10 @@ func (s *Service) PayWithWallet(ctx context.Context, merchantID string, adID str
 
 		if ad.Status != domain.PromotionStatusPending {
 			return fmt.Errorf("%w (status: %s)", ErrAdNotPayable, ad.Status)
+		}
+
+		if err := requireApproved(tx, merchantID); err != nil {
+			return err
 		}
 
 		// 1. Conditional UPDATE: atomically debit merchant's wallet

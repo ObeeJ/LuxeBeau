@@ -145,12 +145,25 @@ func (s *Service) Send(ctx context.Context, senderID, recipientID, body string) 
 	return msg, nil
 }
 
+// InboxItem is a conversation as one of its two people sees it.
+type InboxItem struct {
+	domain.Conversation
+	OtherName string `json:"other_name"`
+	OtherRole string `json:"other_role"`
+	LastBody  string `json:"last_body"`
+	Unread    int64  `json:"unread"`
+}
+
 // ListConversations returns the caller's inbox, newest first.
-func (s *Service) ListConversations(ctx context.Context, userID string) ([]domain.Conversation, error) {
-	var list []domain.Conversation
-	if err := s.db.WithContext(ctx).
-		Where("user_a = ? OR user_b = ?", userID, userID).
-		Order("last_at DESC").Limit(50).Find(&list).Error; err != nil {
+func (s *Service) ListConversations(ctx context.Context, userID string) ([]InboxItem, error) {
+	var list []InboxItem
+	if err := s.db.WithContext(ctx).Table("conversations").
+		Select(`conversations.*, COALESCE(u.name, '') AS other_name, COALESCE(u.role, '') AS other_role,
+			COALESCE((SELECT m.body FROM messages m WHERE m.conversation_id = conversations.id ORDER BY m.id DESC LIMIT 1), '') AS last_body,
+			(SELECT COUNT(*) FROM messages m WHERE m.conversation_id = conversations.id AND m.sender_id <> ? AND m.read_at IS NULL) AS unread`, userID).
+		Joins("LEFT JOIN users u ON u.id = CASE WHEN conversations.user_a = ? THEN conversations.user_b ELSE conversations.user_a END", userID).
+		Where("conversations.user_a = ? OR conversations.user_b = ?", userID, userID).
+		Order("conversations.last_at DESC").Limit(50).Scan(&list).Error; err != nil {
 		return nil, err
 	}
 	return list, nil

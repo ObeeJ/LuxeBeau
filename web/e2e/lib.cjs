@@ -25,7 +25,7 @@ function finish(label) {
   console.log(`\n${label}: ${results.length - bad.length} passed, ${bad.length} failed`);
   process.exitCode = bad.length ? 1 : 0;
 }
-const sql = q => execFileSync("docker", ["exec", process.env.E2E_DB || "luxebeau-e2e-pg", "psql", "-U", "postgres", "-d", "luxe_e2e", "-Atc", q]).toString().trim();
+const sql = q => execFileSync("docker", ["exec", process.env.E2E_DB || "luxebeau-e2e-pg", "psql", "-U", "postgres", "-d", process.env.E2E_DB_NAME || "luxe_e2e", "-Atc", q]).toString().trim();
 const launch = () => chromium.launch(process.env.E2E_CHROME ? { executablePath: process.env.E2E_CHROME } : {});
 
 /** Latest 6-digit code emailed to an address, newer than `since`. */
@@ -63,6 +63,8 @@ class Person {
       } catch (e) { return { s: 0, msg: String(e) }; }
     }, [API + "/api/v1" + p, method, body, headers]);
   }
+  /** What the sign-in form also does: tells the site someone is signed in on this browser. */
+  remember() { return this.page.evaluate(() => localStorage.setItem("lb_session_hint", "1")); }
   get(p) { return this.call("GET", p); }
   post(p, b, h) { return this.call("POST", p, b, h); }
   patch(p, b) { return this.call("PATCH", p, b); }
@@ -75,7 +77,7 @@ class Person {
     for (let i = 0; r.s === 429 && i < 8; i++) { await sleep(1100); r = await this.post("/auth/login", { email, password }); }
     if (r.code === "SECOND_FACTOR_REQUIRED") r = await this.post("/auth/verify-login", { email, code: await mailCode(email, since) });
     if (r.s !== 200) throw new Error(`login ${email}: ${r.s} ${r.msg}`);
-    this.user = r.d.user; return this;
+    this.user = r.d.user; await this.remember(); return this;
   }
 }
 

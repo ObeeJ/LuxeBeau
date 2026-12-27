@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { bookingStart, formatLagosDateTime, formatNaira } from "@/lib/format";
+import { MessageButton } from "@/components/site/message-button";
 import { useSignedInGate } from "@/lib/use-signed-in-gate";
 import { useArtisan, useAvailability, useCreateBooking } from "@/lib/queries";
 import { ApiError, type ArtisanService, type BookingResult } from "@/lib/api";
@@ -259,6 +260,7 @@ export default function ArtisanPage({ params }: { params: Promise<{ slug: string
               </div>
             </div>
             {artisan.bio && <p className="mt-5 max-w-2xl text-[16px]">{artisan.bio}</p>}
+            <MessageButton userId={artisan.userId} label={`Message ${artisan.name.split(" ")[0]}`} className="mt-5" />
 
             {/* Service */}
             <section className="mt-8" aria-label="Service">

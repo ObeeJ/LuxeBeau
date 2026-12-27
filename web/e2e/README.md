@@ -9,6 +9,8 @@ they can never touch real customers, money or email.
 | `api.cjs` | Every endpoint in `main.go`: works, refuses the wrong people, money cases |
 | `screens.cjs guest` or `screens.cjs buyer,seller,artisan,admin` | Every page and tab at 375, 768, 1024 and 1440 wide |
 | `journeys.cjs` | Join, shop, pay, ship, review, book, approve, sell, chat, withdraw, reset, all by clicking |
+| `lifecycle.cjs` | One story on an **empty** shop: apply, approve, sell, pay, ship, dispute, refund, advertise, suspend, withdraw, book, review, chat; then every kobo is accounted for |
+| `roles.cjs` | Every route tried as guest, buyer, seller, artisan and admin, and what each one sees on every private page |
 | `session.cjs` | Staying signed in: slow networks, expired passes, several tabs |
 | `crowd.cjs` | 9 customers, 9 sellers, 9 artisans and 9 admins at the same time |
 
@@ -22,5 +24,8 @@ Run one at a time, for example `node e2e/api.cjs`. They need:
   `GET /_transfers` for the tests
 - a Postgres container named by `E2E_DB`, with a database called `luxe_e2e`
 - `E2E_SITE`, `E2E_API`, `E2E_PAY`, `E2E_MAIL_DIR`, `E2E_PASSWORD`, `PLAYWRIGHT`
+
+`lifecycle.cjs` and `roles.cjs` need an empty database: start the API on a new one
+and name it in `E2E_DB_NAME`.
 
 Use a production build (`next build && next start`) for `crowd.cjs`.

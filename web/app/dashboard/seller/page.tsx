@@ -41,7 +41,7 @@ type Tab = "products" | "orders" | "storefront" | "delivery" | "promote" | "with
 export default function SellerDashboard() {
   const user = useAuth(s => s.user);
   const status = useAuth(s => s.status);
-  const isSeller = user?.role === "seller" || user?.role === "admin";
+  const isSeller = user?.role === "seller";
   const enabled = Boolean(user) && isSeller;
 
   const productsQuery = useMyProducts(enabled);
@@ -65,10 +65,10 @@ export default function SellerDashboard() {
       <div className="mx-auto max-w-sm rounded-[28px] bg-surface p-6 text-center shadow-card sm:p-8">
         <h1 className="t-display">Seller studio</h1>
         <p className="mt-2 text-[16px] text-muted">
-          {user ? "Register your business to start selling." : "Sign in with your seller account."}
+          {!user ? "Sign in with your seller account." : user.role === "admin" ? "Staff accounts can't sell. Use a separate seller account." : "Register your business to start selling."}
         </p>
         <Button asChild size="lg" className="mt-5">
-          <Link href={user ? "/partnership/seller" : "/dashboard"}>{user ? "Register as a seller" : "Go to sign in"}</Link>
+          <Link href={!user ? "/signin" : user.role === "admin" ? "/dashboard/admin" : "/partnership/seller"}>{!user ? "Go to sign in" : user.role === "admin" ? "Open admin" : "Register as a seller"}</Link>
         </Button>
       </div>
     );

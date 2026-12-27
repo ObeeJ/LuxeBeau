@@ -28,7 +28,7 @@ func pgDB(t *testing.T) *gorm.DB {
 	}
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Discard})
 	require.NoError(t, err)
-	require.NoError(t, db.AutoMigrate(&domain.FeaturedAd{}, &domain.Wallet{}))
+	require.NoError(t, db.AutoMigrate(&domain.FeaturedAd{}, &domain.Wallet{}, &domain.User{}))
 	return db
 }
 
@@ -42,4 +42,9 @@ func TestPostgres_MalformedAdIDIsNotFoundNeverAServerError(t *testing.T) {
 		assert.ErrorIs(t, svc.AdminUpdateStatus(ctx, id, domain.PromotionStatusPaused), promotion.ErrAdNotFound, "admin pause: %q", id)
 		assert.ErrorIs(t, svc.AdminUpdateStatus(ctx, id, domain.PromotionStatusActive), promotion.ErrAdNotFound, "admin activate: %q", id)
 	}
+}
+
+func TestPostgres_ActiveAdsQueryRuns(t *testing.T) {
+	_, err := promotion.NewGormRepository(pgDB(t)).ListActive(context.Background(), 5)
+	assert.NoError(t, err)
 }

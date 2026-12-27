@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand"
+	"regexp"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 	"luxebeau/internal/domain"
 	"luxebeau/internal/schedule"
@@ -52,7 +54,7 @@ func newBookingID() (string, error) {
 func (s *bookingService) bookableArtisan(ctx context.Context, artisanID uint) (*domain.Artisan, error) {
 	var a domain.Artisan
 	err := s.db.WithContext(ctx).
-		Joins("JOIN users ON users.id = artisans.user_id AND users.verified = ? AND users.status = ?", true, "active").
+		Joins("JOIN users ON users.id = artisans.user_id AND users.verified = ? AND users.status = ? AND users.role = ?", true, "active", "artisan").
 		Where("artisans.id = ? AND artisans.available = ?", artisanID, true).
 		First(&a).Error
 	if err != nil {
@@ -159,7 +161,7 @@ func (s *bookingService) GetArtisanProfile(ctx context.Context, artisanID uint) 
 func (s *bookingService) ListArtisans(ctx context.Context, specialty, location string) ([]domain.Artisan, error) {
 	var artisans []domain.Artisan
 	q := s.db.WithContext(ctx).Preload("User", publicUser).
-		Joins("JOIN users ON users.id = artisans.user_id AND users.verified = ? AND users.status = ?", true, "active").
+		Joins("JOIN users ON users.id = artisans.user_id AND users.verified = ? AND users.status = ? AND users.role = ?", true, "active", "artisan").
 		Where("artisans.available = ?", true)
 	if specialty != "" {
 		q = q.Where("LOWER(artisans.specialty) LIKE ?", "%"+strings.ToLower(specialty)+"%")
@@ -226,12 +228,17 @@ func (s *bookingService) ConfirmBooking(ctx context.Context, bookingID, actorID 
 	return b, nil
 }
 
-func (s *bookingService) ListMyBookings(ctx context.Context, userID string) ([]domain.Booking, error) {
-	// If the user owns an artisan profile, surface their incoming bookings;
-	// otherwise surface the bookings they made as a buyer. The artisan lookup
-	// goes through the service's db handle so the repository port stays frozen.
+// ListMyBookings returns an artisan's incoming bookings, or the bookings the
+// user made. Artisans are clients too: asClient asks for the ones they made.
+func (s *bookingService) ListMyBookings(ctx context.Context, userID string, asClient bool) ([]domain.Booking, error) {
+	// The artisan lookup goes through the service's db handle so the
+	// repository port stays frozen. Someone who has since become a seller
+	// keeps their old profile but is no longer an artisan.
 	var artisan domain.Artisan
-	err := s.db.WithContext(ctx).Where("user_id = ?", userID).First(&artisan).Error
+	err := gorm.ErrRecordNotFound
+	if !asClient {
+		err = s.db.WithContext(ctx).Where("user_id = ? AND user_id IN (?)", userID, s.db.Model(&domain.User{}).Select("id").Where("role = ?", "artisan")).First(&artisan).Error
+	}
 	if err == nil {
 		list, err := s.repo.ListBookingsByArtisan(ctx, artisan.ID)
 		if err != nil {
@@ -247,6 +254,28 @@ func (s *bookingService) ListMyBookings(ctx context.Context, userID string) ([]d
 		return nil, err
 	}
 	return list, s.decorate(ctx, list, false)
+}
+
+var slugNonWord = regexp.MustCompile(`[^a-z0-9]+`)
+
+// freeArtisanSlug gives each studio its own web address. Two studios sharing a
+// name must not share a page, or clients would book the wrong person.
+func freeArtisanSlug(tx *gorm.DB, studio string) (string, error) {
+	base := strings.Trim(slugNonWord.ReplaceAllString(strings.ToLower(studio), "-"), "-")
+	if len(base) > 120 {
+		base = strings.Trim(base[:120], "-")
+	}
+	if base == "" {
+		base = "studio"
+	}
+	var n int64
+	if err := tx.Model(&domain.Artisan{}).Where("slug = ?", base).Count(&n).Error; err != nil {
+		return "", fmt.Errorf("check studio address: %w", err)
+	}
+	if n == 0 {
+		return base, nil
+	}
+	return base + "-" + uuid.NewString()[:8], nil
 }
 
 func (s *bookingService) OnboardArtisan(ctx context.Context, userID string, artisan *domain.Artisan) (*domain.Artisan, error) {
@@ -284,11 +313,16 @@ func (s *bookingService) OnboardArtisan(ctx context.Context, userID string, arti
 		artisan = existing
 	} else {
 		artisan.UserID = userID
-		artisan.Rating = 5.0
+		artisan.Rating = 0 // earned from reviews, never given
 		artisan.JobsCompleted = 0
 		artisan.Verified = false
 		artisan.Available = true
-		artisan.Slug = strings.ToLower(strings.ReplaceAll(artisan.Studio, " ", "-"))
+		slug, err := freeArtisanSlug(tx, artisan.Studio)
+		if err != nil {
+			tx.Rollback()
+			return nil, err
+		}
+		artisan.Slug = slug
 
 		tints := [][]string{
 			{"#ec4899", "#8b5cf6"},
@@ -320,6 +354,23 @@ func (s *bookingService) OnboardArtisan(ctx context.Context, userID string, arti
 // ErrRoleChangeNotAllowed stops an admin from turning into a partner.
 var ErrRoleChangeNotAllowed = errors.New("this account can't become a partner")
 
+// ErrOpenWork stops a partner from changing trade while people are waiting on them.
+var ErrOpenWork = errors.New("finish your open orders and bookings first")
+
+// hasOpenWork reports whether customers are still waiting on this partner:
+// money held for them, or bookings not yet finished.
+func hasOpenWork(tx *gorm.DB, userID string) (bool, error) {
+	var held, booked int64
+	if err := tx.Model(&domain.Escrow{}).Where("payee_id = ? AND state IN ?", userID, []string{domain.EscrowFunded, domain.EscrowDisputed}).Count(&held).Error; err != nil {
+		return false, fmt.Errorf("count held payments: %w", err)
+	}
+	if err := tx.Model(&domain.Booking{}).Where("status IN ? AND artisan_id IN (?)", []string{domain.BookingPending, domain.BookingConfirmed},
+		tx.Model(&domain.Artisan{}).Select("id").Where("user_id = ?", userID)).Count(&booked).Error; err != nil {
+		return false, fmt.Errorf("count open bookings: %w", err)
+	}
+	return held+booked > 0, nil
+}
+
 // becomePartner switches a user to a partner role. Taking on a new role
 // (buyer to seller, seller to artisan) puts the account back in the admin
 // approval queue; resubmitting the same role keeps an existing approval.
@@ -333,6 +384,13 @@ func becomePartner(tx *gorm.DB, userID, role string) error {
 	}
 	if u.Role == role {
 		return nil
+	}
+	open, err := hasOpenWork(tx, userID)
+	if err != nil {
+		return err
+	}
+	if open {
+		return ErrOpenWork
 	}
 	if err := tx.Model(&domain.User{}).Where("id = ?", userID).
 		Updates(map[string]any{"role": role, "verified": false, "kyc_status": "pending"}).Error; err != nil {

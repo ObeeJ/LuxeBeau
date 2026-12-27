@@ -157,7 +157,8 @@ func (s *Service) Release(ctx context.Context, id, actorID string, admin bool) (
 		if err != nil {
 			return err
 		}
-		if !admin && e.BuyerID != actorID {
+		// An admin may decide for others, never for a payment they would receive.
+		if (!admin || e.PayeeID == actorID) && e.BuyerID != actorID {
 			return fmt.Errorf("only the buyer can release these funds")
 		}
 		if e.State != domain.EscrowFunded && e.State != domain.EscrowDisputed {
@@ -216,7 +217,8 @@ func (s *Service) Refund(ctx context.Context, id, actorID string, admin bool) (*
 		// The payee may give the money back; the buyer can't take it back
 		// on their own (that would remove the seller's protection) and must
 		// open a dispute for an admin to resolve.
-		if !admin && e.PayeeID != actorID {
+		// An admin may decide for others, never give their own money back to themselves.
+		if (!admin || e.BuyerID == actorID) && e.PayeeID != actorID {
 			return fmt.Errorf("not authorised to refund this escrow")
 		}
 		if e.State != domain.EscrowFunded && e.State != domain.EscrowDisputed {
@@ -288,12 +290,12 @@ func (s *Service) Dispute(ctx context.Context, id, actorID, reason string) (*dom
 }
 
 // Resolve is the admin arbitration entry point: release or refund a dispute.
-func (s *Service) Resolve(ctx context.Context, id, decision string) (*domain.Escrow, error) {
+func (s *Service) Resolve(ctx context.Context, id, actorID, decision string) (*domain.Escrow, error) {
 	switch decision {
 	case "release":
-		return s.Release(ctx, id, "", true)
+		return s.Release(ctx, id, actorID, true)
 	case "refund":
-		return s.Refund(ctx, id, "", true)
+		return s.Refund(ctx, id, actorID, true)
 	default:
 		return nil, fmt.Errorf("decision must be 'release' or 'refund'")
 	}

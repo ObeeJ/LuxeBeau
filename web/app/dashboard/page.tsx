@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import Link from "next/link";
 import { PageHeader, Panel, RecordList, Tabs } from "@/components/dashboard/widgets";
 import { ReviewPrompts } from "@/components/dashboard/review-prompts";
@@ -54,20 +53,15 @@ function BookingGroup({ title, list }: { title: string; list: MyBooking[] }) {
 }
 
 export default function DashboardHome() {
-  const router = useRouter();
   const user = useAuth(s => s.user);
   const status = useAuth(s => s.status);
   const [tab, setTab] = useState<Tab>("orders");
 
-  /* Partners land in their own studio; buyers and admins stay here. */
-  useEffect(() => {
-    if (user?.role === "artisan") router.replace("/dashboard/artisan");
-    else if (user?.role === "seller") router.replace("/dashboard/seller");
-  }, [user, router]);
-
+  /* Everyone can shop, so partners and staff keep this page for what they bought
+     and booked. Signing in still takes them to their own studio first. */
   const enabled = Boolean(user);
   const orders = useMyOrders(enabled);
-  const bookings = useMyBookings(enabled);
+  const bookings = useMyBookings(enabled, true);
   const wallet = useWallet(enabled);
   const updateProfile = useUpdateProfile();
   const [editName, setEditName] = useState("");

@@ -3,6 +3,8 @@ package booking
 import (
 	"context"
 	"errors"
+	"strings"
+	"fmt"
 	"log/slog"
 	"os"
 	"sync"
@@ -100,7 +102,7 @@ func newTestService(t *testing.T, name string) (*gorm.DB, domain.BookingService)
 	}
 	sqlDB, _ := db.DB()
 	sqlDB.SetMaxOpenConns(1) // SQLite: serialise writers instead of "table is locked"
-	if err := db.AutoMigrate(&domain.User{}, &domain.Artisan{}, &domain.BookingSlot{}, &domain.Booking{}); err != nil {
+	if err := db.AutoMigrate(&domain.User{}, &domain.Artisan{}, &domain.BookingSlot{}, &domain.Booking{}, &domain.Escrow{}); err != nil {
 		t.Fatalf("failed to migrate db: %v", err)
 	}
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError}))
@@ -347,5 +349,77 @@ func TestOnboarding_RoleChangeNeedsApprovalAndAdminsStay(t *testing.T) {
 	db.First(&after, "id = ?", admin.ID)
 	if after.Role != "admin" {
 		t.Errorf("admin role changed to %s", after.Role)
+	}
+}
+
+func TestSwitchingTradeWaitsForOpenWork(t *testing.T) {
+	db, service := newTestService(t, "openwork")
+	ctx := context.Background()
+	a := seedArtisan(t, db, "busy@luxe.com", domain.ServiceStudio, true)
+	client := seedBuyer(db, "client")
+	b := insertBooking(t, db, a, client, domain.BookingConfirmed, time.Now().Add(48*time.Hour), 24)
+
+	if err := service.OnboardSeller(ctx, a.UserID, "RC1"); !errors.Is(err, ErrOpenWork) {
+		t.Fatalf("artisan with a booked client switched trade: %v", err)
+	}
+	db.Model(&domain.Booking{}).Where("id = ?", b.ID).Update("status", domain.BookingCompleted)
+	held := domain.Escrow{ID: uuid.NewString(), PayeeID: a.UserID, BuyerID: client, Amount: 100, State: domain.EscrowDisputed}
+	if err := db.Create(&held).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := service.OnboardSeller(ctx, a.UserID, "RC1"); !errors.Is(err, ErrOpenWork) {
+		t.Fatalf("switched trade with a dispute open: %v", err)
+	}
+	db.Model(&held).Update("state", domain.EscrowReleased)
+	if err := service.OnboardSeller(ctx, a.UserID, "RC1"); err != nil {
+		t.Fatalf("nothing open, so switching is fine: %v", err)
+	}
+	// Now a seller: the list is what they booked, not their old clients.
+	if list, err := service.ListMyBookings(ctx, a.UserID, false); err != nil || len(list) != 0 {
+		t.Fatalf("former artisan still sees %d client bookings (%v)", len(list), err)
+	}
+	// Approved as a seller, their old studio must not become bookable again.
+	db.Model(&domain.User{}).Where("id = ?", a.UserID).Update("verified", true)
+	if list, err := service.ListArtisans(ctx, "", ""); err != nil || len(list) != 0 {
+		t.Fatalf("a seller's old studio is public again: %d listed (%v)", len(list), err)
+	}
+}
+
+func TestArtisanSeesBookingsTheyMade(t *testing.T) {
+	db, service := newTestService(t, "artisanclient")
+	ctx := context.Background()
+	mine := seedArtisan(t, db, "me@luxe.com", domain.ServiceStudio, true)
+	other := seedArtisan(t, db, "other@luxe.com", domain.ServiceStudio, true)
+	start := time.Now().Add(48 * time.Hour)
+	incoming := insertBooking(t, db, mine, seedBuyer(db, "client"), domain.BookingPending, start, 24)
+	made := insertBooking(t, db, other, mine.UserID, domain.BookingPending, start, 24)
+
+	for asClient, want := range map[bool]string{false: incoming.ID, true: made.ID} {
+		list, err := service.ListMyBookings(ctx, mine.UserID, asClient)
+		if err != nil || len(list) != 1 || list[0].ID != want {
+			t.Errorf("asClient=%v: got %v (%v)", asClient, list, err)
+		}
+	}
+}
+
+func TestNewStudio_OwnAddressAndNoMadeUpRating(t *testing.T) {
+	db, service := newTestService(t, "studioslug")
+	ctx := context.Background()
+	seen := map[string]bool{}
+	for i := 0; i < 2; i++ {
+		id := seedBuyer(db, fmt.Sprintf("joiner%d", i))
+		a, err := service.OnboardArtisan(ctx, id, &domain.Artisan{Specialty: "Nails", Studio: "Joy's Nails / Lekki", PriceFrom: 100000, Location: "Lagos", ServiceMode: domain.ServiceStudio})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var saved domain.Artisan
+		db.First(&saved, a.ID)
+		if seen[saved.Slug] || !strings.HasPrefix(saved.Slug, "joy-s-nails-lekki") {
+			t.Errorf("web address %q is shared or unusable", saved.Slug)
+		}
+		if saved.Rating != 0 {
+			t.Errorf("a studio nobody has reviewed shows %.1f stars", saved.Rating)
+		}
+		seen[saved.Slug] = true
 	}
 }

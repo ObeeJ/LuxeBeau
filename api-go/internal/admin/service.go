@@ -75,6 +75,9 @@ func (s *Service) VerifyUser(ctx context.Context, id, cacNumber string) (*domain
 	if target == nil {
 		return nil, fmt.Errorf("user not found")
 	}
+	if target.Role != "seller" && target.Role != "artisan" {
+		return nil, fmt.Errorf("only sellers and artisans can be approved")
+	}
 	verified := true
 	kyc := "verified"
 	patch := UserUpdate{Verified: &verified, KYCStatus: &kyc}

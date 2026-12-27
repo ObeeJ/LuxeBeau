@@ -38,6 +38,12 @@ func OnSale(db *gorm.DB) *gorm.DB {
 	return db.Where("users.verified = ? AND users.status = ?", true, "active")
 }
 
+// SellersOnSale is OnSale for products: the owner must also still be a seller. A
+// seller who became an artisan has no way left to send what they had listed.
+func SellersOnSale(db *gorm.DB) *gorm.DB {
+	return OnSale(db).Where("users.role = ?", "seller")
+}
+
 type UserRepository interface {
 	Create(ctx context.Context, user *User) error
 	GetByEmail(ctx context.Context, email string) (*User, error)

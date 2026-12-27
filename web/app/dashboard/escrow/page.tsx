@@ -1,5 +1,6 @@
 "use client";
 
+import { isPartner } from "@/lib/roles";
 import { useState } from "react";
 import { Plus, X } from "@/components/icons";
 import { PageHeader, Panel, RecordList, RecordRow, StatusPill } from "@/components/dashboard/widgets";
@@ -49,7 +50,7 @@ export default function EscrowCenter() {
   const refund = useRefundEscrow();
 
   const [showForm, setShowForm] = useState(false);
-  const canSell = user?.role === "seller" || user?.role === "artisan" || user?.role === "admin";
+  const canSell = isPartner(user?.role);
 
   if (status === "loading") return <Skeleton className="h-64 w-full rounded-[28px] bg-surface" />;
   if (!user) {

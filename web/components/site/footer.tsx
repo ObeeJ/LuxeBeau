@@ -5,8 +5,8 @@ const columns = [
   {
     title: "Learn more",
     links: [
-      { label: "What is LuxeBeau?", href: "/shop" },
-      { label: "How trust works", href: "/dashboard/escrow" },
+      { label: "What is LuxeBeau?", href: "/terms" },
+      { label: "How trust works", href: "/buyer-protection" },
       { label: "Book artisans", href: "/services" },
     ],
   },

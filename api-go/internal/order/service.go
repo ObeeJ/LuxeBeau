@@ -44,7 +44,7 @@ func (s *orderService) QuoteCheckout(ctx context.Context, items []struct {
 		var prod domain.Product
 		// Same rule as checkout: only products from approved sellers.
 		if err := s.db.WithContext(ctx).
-			Where("seller_id IN (?)", domain.OnSale(s.db.Model(&domain.User{}).Select("id"))).
+			Where("seller_id IN (?)", domain.SellersOnSale(s.db.Model(&domain.User{}).Select("id"))).
 			First(&prod, item.ProductID).Error; err != nil {
 			return nil, fmt.Errorf("product %d not found", item.ProductID)
 		}
@@ -84,7 +84,7 @@ func (s *orderService) CreateCheckout(ctx context.Context, buyerID string, items
 			// Lock the row for update to prevent race conditions.
 			// Only products from admin-approved sellers can be bought.
 			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-				Where("seller_id IN (?)", domain.OnSale(tx.Model(&domain.User{}).Select("id"))).
+				Where("seller_id IN (?)", domain.SellersOnSale(tx.Model(&domain.User{}).Select("id"))).
 				First(&prod, item.ProductID).Error; err != nil {
 				return fmt.Errorf("product %d not found", item.ProductID)
 			}

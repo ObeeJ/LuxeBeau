@@ -1,5 +1,6 @@
 "use client";
 
+import { homeFor } from "@/lib/roles";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -76,6 +77,7 @@ function SideRail() {
   const { count } = useCart();
   const user = useAuth(s => s.user);
   const bounce = useBounceOnIncrease(count);
+  const role = user?.role;
 
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-24 flex-col items-center py-5 md:flex" aria-label="Primary">
@@ -94,7 +96,7 @@ function SideRail() {
           return (
             <Link
               key={item.href}
-              href={item.href}
+              href={item.label === "Account" && mounted ? homeFor(role) : item.href}
               aria-label={navLabel(item, count, mounted)}
               title={item.label}
               aria-current={active ? "page" : undefined}
@@ -117,7 +119,7 @@ function SideRail() {
       <div className="flex flex-col items-center rounded-full bg-surface p-2 shadow-soft">
         {mounted && user ? (
           <Link
-            href="/dashboard"
+            href={homeFor(user.role)}
             aria-label={`Your account, ${user.name}`}
             title={user.name}
             className="lb-press flex h-[46px] w-[46px] items-center justify-center rounded-full bg-brand-wash text-[12px] font-semibold text-brand-deep"
@@ -150,7 +152,7 @@ function MobileTopBar() {
       </Link>
       {mounted && user ? (
         <Link
-          href="/dashboard"
+          href={homeFor(user.role)}
           aria-label={`Your account, ${user.name}`}
           className="lb-press flex h-11 w-11 items-center justify-center rounded-full bg-brand-wash text-[12px] font-semibold text-brand-deep"
         >
@@ -173,6 +175,7 @@ function MobileTabBar() {
   const pathname = usePathname();
   const mounted = useMounted();
   const { count } = useCart();
+  const role = useAuth(s => s.user?.role);
   const bounce = useBounceOnIncrease(count);
 
   return (
@@ -188,7 +191,7 @@ function MobileTabBar() {
           return (
             <Link
               key={item.href}
-              href={item.href}
+              href={item.label === "Account" && mounted ? homeFor(role) : item.href}
               aria-label={navLabel(item, count, mounted)}
               aria-current={active ? "page" : undefined}
               className="lb-press flex flex-1 flex-col items-center justify-center gap-0.5"

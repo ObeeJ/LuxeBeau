@@ -7,21 +7,25 @@ import { Check, ChevronLeft, Minus, Plus, ShieldCheck } from "@/components/icons
 import SiteShell, { Container } from "@/components/site/shell";
 import { Photo, ProductCard, Rating, SectionHeader } from "@/components/site/catalog";
 import { LoadError } from "@/components/site/states";
+import { MessageButton } from "@/components/site/message-button";
 import { TargetReviews } from "@/components/site/target-reviews";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { useProducts } from "@/lib/queries";
+import { useProduct, useProducts } from "@/lib/queries";
 import { formatNaira } from "@/lib/format";
 import { useCart } from "@/lib/cart";
 
 export default function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
-  const { data: products = [], isLoading, isError, refetch } = useProducts();
+  const one = useProduct(slug);
+  const { data: products = [] } = useProducts();
+  const listed = products.find(p => p.slug === slug || p.id === slug);
+  const product = one.data === undefined ? listed : one.data;
   const { add } = useCart();
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
 
-  if (isLoading) {
+  if (one.isLoading && !product) {
     return (
       <SiteShell>
         <Container className="pt-8 md:pt-12">
@@ -39,17 +43,16 @@ export default function ProductPage({ params }: { params: Promise<{ slug: string
     );
   }
 
-  if (isError) {
+  if (one.isError && !product) {
     return (
       <SiteShell>
         <Container className="pt-8">
-          <LoadError onRetry={() => refetch()} message="We couldn't load this product. Please try again." />
+          <LoadError onRetry={() => one.refetch()} message="We couldn't load this product. Please try again." />
         </Container>
       </SiteShell>
     );
   }
 
-  const product = products.find(p => p.slug === slug || p.id === slug);
   if (!product) notFound();
 
   const sameCategory = products.filter(p => p.category === product.category && p.id !== product.id);
@@ -136,6 +139,7 @@ export default function ProductPage({ params }: { params: Promise<{ slug: string
               Delivery is set by the seller and shown at checkout.
               {product.stock > 0 && product.stock <= 10 ? ` Only ${product.stock} left in stock.` : ""}
             </p>
+            <MessageButton userId={product.sellerId} label="Ask the seller" className="mt-4" />
 
             {product.details.length > 0 && (
               <section className="mt-8 border-t border-hairline pt-6" aria-label="Details">

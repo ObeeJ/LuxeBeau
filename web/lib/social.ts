@@ -35,6 +35,10 @@ export const conversationSchema = z.object({
   user_a: z.string(),
   user_b: z.string(),
   last_at: z.string().nullish(),
+  other_name: z.string().nullish(),
+  other_role: z.string().nullish(),
+  last_body: z.string().nullish(),
+  unread: z.number().nullish(),
 });
 export type Conversation = z.infer<typeof conversationSchema>;
 

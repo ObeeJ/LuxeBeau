@@ -1,5 +1,6 @@
 "use client";
 
+import { homeFor } from "@/lib/roles";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -150,8 +151,7 @@ export function AuthPage({ initialMode = "signin" }: { initialMode?: AuthPageMod
 
   const finish = (user: User) => {
     signIn(user);
-    const dest = user.role === "seller" || user.role === "artisan" ? `/dashboard/${user.role}` : "/dashboard";
-    router.push(dest);
+    router.push(homeFor(user.role));
   };
 
   const toVerify = () => { setMode("verify"); setCode(""); setFormError(""); setConflictEmail(null); setResendIn(RESEND_SECONDS); };

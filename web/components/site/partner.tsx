@@ -58,3 +58,25 @@ export function AlreadyPartner({ title, body, href, cta }: { title: string; body
     </div>
   );
 }
+
+/* Staff review partners and settle disputes, so they can't be one. */
+export function StaffNotice() {
+  return (
+    <AlreadyPartner
+      title="This is a staff account"
+      body="Staff approve partners and settle disputes, so they can't sell or take bookings. Use a separate account for that."
+      href="/dashboard/admin"
+      cta="Open admin"
+    />
+  );
+}
+
+/* One account has one trade. Say what changes before someone switches. */
+export function SwitchNotice({ from, to }: { from: "seller" | "artisan"; to: "seller" | "artisan" }) {
+  const lost = from === "seller" ? "Your products leave the shop" : "Clients can no longer book you";
+  return (
+    <p role="note" className="mt-4 rounded-[20px] bg-brand-wash px-5 py-4 text-[14px] leading-relaxed tracking-[-0.014em] text-brand-deep">
+      This changes your {from} account to {to === "artisan" ? "an artisan" : "a seller"} account. {lost}, and we review you again before you go live.
+    </p>
+  );
+}

@@ -34,6 +34,8 @@ func (r *GormRepository) ListActive(ctx context.Context, limit int) ([]domain.Fe
 	var ads []domain.FeaturedAd
 	query := r.db.WithContext(ctx).
 		Where("status = ? AND starts_at <= ? AND expires_at >= ?", domain.PromotionStatusActive, now, now).
+		// The site labels these "Approved seller", so a suspended partner's ad must go too.
+		Where("merchant_id IN (?)", domain.OnSale(r.db.Model(&domain.User{}).Select("id"))).
 		Order("created_at DESC")
 	if limit > 0 {
 		query = query.Limit(limit)

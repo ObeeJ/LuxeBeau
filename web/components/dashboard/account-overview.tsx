@@ -1,3 +1,4 @@
+import { homeFor } from "@/lib/roles";
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, MapPin, Pencil, Phone, ShieldCheck, ShoppingBag } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -32,7 +33,7 @@ export function AccountOverview({ user, walletNGN, walletLoading, onEdit }: Prop
             { href: "/partnership/seller", icon: ShoppingBag, title: "Sell on LuxeBeau", text: "Open a shop for your products" },
             { href: "/partnership/artisan", icon: CalendarDays, title: "Join as an artisan", text: "Take bookings for your craft" },
           ]
-        : [];
+        : [{ href: homeFor(user.role), icon: ShoppingBag, title: `${ROLE[user.role] ?? "Your"} studio`, text: "Your orders, earnings and public page" }];
 
   return (
     <div className="space-y-3.5">

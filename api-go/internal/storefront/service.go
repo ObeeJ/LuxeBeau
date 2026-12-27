@@ -74,7 +74,7 @@ func (s *Service) PreviewTheme(baseHex string) (*ThemeVariants, error) {
 }
 
 func (s *Service) SaveStorefront(ctx context.Context, user *domain.User, req SaveStorefrontRequest) (*domain.Storefront, error) {
-	if user.Role != "seller" && user.Role != "artisan" && user.Role != "admin" {
+	if user.Role != "seller" && user.Role != "artisan" {
 		return nil, fmt.Errorf("only sellers and artisans can configure a storefront")
 	}
 

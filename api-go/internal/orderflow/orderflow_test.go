@@ -259,7 +259,7 @@ func TestOrderMoneyLifecycle(t *testing.T) {
 	if _, err := e.escrows.Refund(ctx, bHold.ID, buyerID, false); err == nil {
 		t.Fatal("the buyer refunded a disputed escrow without an admin")
 	}
-	if _, err := e.escrows.Resolve(ctx, bHold.ID, "refund"); err != nil {
+	if _, err := e.escrows.Resolve(ctx, bHold.ID, "staff", "refund"); err != nil {
 		t.Fatalf("admin refund: %v", err)
 	}
 	if got, want := e.balance(buyerID), startFund-o.Total+wantB; got != want {
@@ -415,7 +415,7 @@ func TestPlatformFeeReturnsOnlyWhenTheWholeOrderIsRefunded(t *testing.T) {
 	h := e.holds(o.ID)
 	e.escrows.Release(ctx, h[sellerA].ID, buyerID, false)
 	e.escrows.Dispute(ctx, h[sellerB].ID, buyerID, "never arrived")
-	e.escrows.Resolve(ctx, h[sellerB].ID, "refund")
+	e.escrows.Resolve(ctx, h[sellerB].ID, "staff", "refund")
 	if got, want := e.balance(buyerID), startFund-o.Total+(400_000+defaultDelivery); got != want {
 		t.Fatalf("partial: buyer wallet = %d, want %d (B's goods and delivery refunded, platform fee kept)", got, want)
 	}
@@ -431,7 +431,7 @@ func TestPlatformFeeReturnsOnlyWhenTheWholeOrderIsRefunded(t *testing.T) {
 	o2 := e2.checkout(t, "wallet", line{solo.ID, 1})
 	id := e2.holds(o2.ID)[sellerA].ID
 	e2.escrows.Dispute(ctx, id, buyerID, "never arrived")
-	if _, err := e2.escrows.Resolve(ctx, id, "refund"); err != nil {
+	if _, err := e2.escrows.Resolve(ctx, id, "staff", "refund"); err != nil {
 		t.Fatal(err)
 	}
 	if got := e2.balance(buyerID); got != startFund {
@@ -440,7 +440,7 @@ func TestPlatformFeeReturnsOnlyWhenTheWholeOrderIsRefunded(t *testing.T) {
 	if got := e2.balance(domain.PlatformWalletID); got != 0 {
 		t.Fatalf("full refund: platform wallet = %d, want 0 (the fee was given back)", got)
 	}
-	if _, err := e2.escrows.Resolve(ctx, id, "refund"); err == nil {
+	if _, err := e2.escrows.Resolve(ctx, id, "staff", "refund"); err == nil {
 		t.Fatal("the same escrow refunded twice")
 	}
 	if got := e2.balance(buyerID); got != startFund {
@@ -615,3 +615,5 @@ func (r *productRepo) Update(ctx context.Context, p *domain.Product) error { ret
 func (r *productRepo) UpdateStock(ctx context.Context, id uint, change int) error {
 	return r.db.Model(&domain.Product{}).Where("id = ?", id).Update("stock", gorm.Expr("stock + ?", change)).Error
 }
+
+func (*productRepo) GetBySlug(context.Context, string) (*domain.Product, error) { return nil, nil }

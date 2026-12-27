@@ -26,6 +26,15 @@ func (s *catalogService) GetProduct(ctx context.Context, id uint) (*domain.Produ
 	return prod, nil
 }
 
+func (s *catalogService) GetProductBySlug(ctx context.Context, slug string) (*domain.Product, error) {
+	prod, err := s.repo.GetBySlug(ctx, slug)
+	if err != nil {
+		s.logger.Error("Failed to get product", slog.String("slug", slug), slog.Any("error", err))
+		return nil, fmt.Errorf("failed to get product: %w", err)
+	}
+	return prod, nil
+}
+
 func (s *catalogService) ListProducts(ctx context.Context, category string, search string, page, limit int) ([]domain.Product, error) {
 	if limit <= 0 {
 		limit = 20

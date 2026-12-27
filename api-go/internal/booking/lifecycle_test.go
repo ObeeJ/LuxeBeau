@@ -269,7 +269,7 @@ func TestBuyerStrikes_CountLateCancelsAndNoShowsInTheLast90Days(t *testing.T) {
 	mk(solid, domain.BookingConfirmed, 48*time.Hour, nil)
 	mk(flaky, domain.BookingConfirmed, 50*time.Hour, nil) // the upcoming booking shown to the artisan
 
-	list, err := svc.ListMyBookings(ctx, a.UserID)
+	list, err := svc.ListMyBookings(ctx, a.UserID, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +285,7 @@ func TestBuyerStrikes_CountLateCancelsAndNoShowsInTheLast90Days(t *testing.T) {
 	}
 
 	// The client's own list shows their deadlines but not strikes.
-	mine, _ := svc.ListMyBookings(ctx, solid)
+	mine, _ := svc.ListMyBookings(ctx, solid, false)
 	for _, b := range mine {
 		if b.BuyerStrikes != 0 {
 			t.Error("a client's own list carries reliability counts")

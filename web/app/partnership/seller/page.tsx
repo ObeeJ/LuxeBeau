@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Building2 } from "@/components/icons";
 import SiteShell from "@/components/site/shell";
-import { AlreadyPartner, PartnerFrame, SignInPrompt } from "@/components/site/partner";
+import { AlreadyPartner, PartnerFrame, SignInPrompt, StaffNotice, SwitchNotice } from "@/components/site/partner";
 import { FieldError } from "@/components/site/states";
 import { useAuth } from "@/lib/store";
 import { useOnboardSeller, useUpdateProfile } from "@/lib/queries";
@@ -78,7 +78,9 @@ export default function SellerOnboarding() {
           <Skeleton className="h-48 w-full rounded-[32px] bg-surface" />
         ) : !user ? (
           <SignInPrompt what="register as a seller" />
-        ) : user.role === "seller" || user.role === "admin" ? (
+        ) : user.role === "admin" ? (
+          <StaffNotice />
+        ) : user.role === "seller" ? (
           <AlreadyPartner
             title="You're set up to sell"
             body="Manage products and orders from your seller studio."
@@ -95,6 +97,8 @@ export default function SellerOnboarding() {
             <p className="mt-1 text-[14px] text-muted">
               Signed in as {user.email}
             </p>
+
+            {user.role === "artisan" && <SwitchNotice from="artisan" to="seller" />}
 
             <div className="mt-5 space-y-4">
               <div>

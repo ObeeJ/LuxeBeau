@@ -367,6 +367,7 @@ export interface Product {
   tint: [string, string];
   imageUrl?: string;
   stock: number;
+  sellerId?: string;
 }
 
 export function toProduct(p: ApiProduct): Product {
@@ -385,6 +386,7 @@ export function toProduct(p: ApiProduct): Product {
     tint: [p.bg_color || DEFAULT_TINT[0], p.fg_color || DEFAULT_TINT[1]],
     imageUrl: p.image_url || categoryPhoto(p.category, p.id),
     stock: p.stock ?? 0,
+    sellerId: p.seller_id ?? undefined,
   };
 }
 
@@ -398,6 +400,7 @@ export const apiServiceSchema = z.object({
 export const apiArtisanSchema = z.object({
   id: idToString,
   slug: z.string().nullish(),
+  user_id: z.string().nullish(),
   user: z.object({ name: z.string().nullish() }).nullish(),
   specialty: z.string().nullish(),
   craft: z.string().nullish(),
@@ -434,6 +437,7 @@ export interface ArtisanService {
 export interface Artisan {
   id: string;
   slug: string;
+  userId?: string;
   name: string;
   studio: string;
   craft: string;
@@ -456,6 +460,7 @@ export interface Artisan {
 export function toArtisan(a: ApiArtisan): Artisan {
   return {
     id: a.id,
+    userId: a.user_id ?? undefined,
     slug: a.slug || slugify(a.user?.name || a.studio || a.id),
     name: a.user?.name || a.studio || "LuxeBeau Artisan",
     studio: a.studio ?? "",

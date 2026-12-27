@@ -78,6 +78,10 @@ func (h *Handler) CreatePromotion(c *gin.Context) {
 	ad, err := h.service.CreatePromotion(c.Request.Context(), merchantID, input)
 	if err != nil {
 		h.logger.Warn("create promotion failed", slog.Any("error", err))
+		if errors.Is(err, ErrNotApproved) {
+			h.respondAdError(c, "create promotion", "", err)
+			return
+		}
 		response.BadRequest(c, err.Error())
 		return
 	}
@@ -117,6 +121,8 @@ func (h *Handler) respondAdError(c *gin.Context, action, adID string, err error)
 		response.NotFound(c, "Ad not found.")
 	case errors.Is(err, ErrInsufficientBalance):
 		response.Fail(c, http.StatusPaymentRequired, "INSUFFICIENT_BALANCE", "Your wallet balance is too low to pay for this ad.")
+	case errors.Is(err, ErrNotApproved):
+		response.Fail(c, http.StatusForbidden, "NOT_APPROVED", "Your account must be approved before you can run ads.")
 	case errors.Is(err, ErrAdNotPayable):
 		response.Conflict(c, "This ad can no longer be paid for.")
 	case errors.Is(err, ErrAdNotPaid):

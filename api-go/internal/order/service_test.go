@@ -225,3 +225,5 @@ func TestCheckout_RejectsUnapprovedSellersAndBadQuantities(t *testing.T) {
 		t.Errorf("valid checkout: %v", err)
 	}
 }
+
+func (*mockProductRepo) GetBySlug(context.Context, string) (*domain.Product, error) { return nil, nil }

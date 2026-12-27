@@ -44,13 +44,19 @@ func (h *CatalogHandler) ListProducts(c *gin.Context) {
 }
 
 func (h *CatalogHandler) GetProduct(c *gin.Context) {
-	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
-	if err != nil {
-		response.BadRequest(c, "Invalid product ID")
+	// A product answers to its number or to the name in its web address.
+	key := c.Param("id")
+	if len(key) > 300 {
+		response.NotFound(c, "Product not found")
 		return
 	}
-
-	product, err := h.service.GetProduct(c.Request.Context(), uint(id))
+	var product *domain.Product
+	id, err := strconv.ParseUint(key, 10, 32)
+	if err == nil {
+		product, err = h.service.GetProduct(c.Request.Context(), uint(id))
+	} else {
+		product, err = h.service.GetProductBySlug(c.Request.Context(), key)
+	}
 	if err != nil {
 		response.InternalError(c, "Failed to fetch product")
 		return

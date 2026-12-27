@@ -198,3 +198,23 @@ func TestBroker_OnlyTheRecipientIsNotifiedAndCleanupWorks(t *testing.T) {
 		t.Errorf("%d subscriber lists left after cleanup; connections would leak", left)
 	}
 }
+
+func TestInbox_ShowsWhoWroteTheLastLineAndUnread(t *testing.T) {
+	s, _ := newSvc(t)
+	ctx := context.Background()
+	for _, body := range []string{"first", "second"} {
+		if _, err := s.Send(ctx, ada, bayo, body); err != nil {
+			t.Fatal(err)
+		}
+	}
+	theirs, err := s.ListConversations(ctx, bayo)
+	if err != nil || len(theirs) != 1 {
+		t.Fatalf("inbox = %+v, %v", theirs, err)
+	}
+	if got := theirs[0]; got.OtherName == "" || got.LastBody != "second" || got.Unread != 2 {
+		t.Errorf("receiver sees %+v; want the sender's name, the last line and 2 unread", got)
+	}
+	if mine, _ := s.ListConversations(ctx, ada); mine[0].Unread != 0 || mine[0].OtherName == theirs[0].OtherName {
+		t.Errorf("sender sees %+v; want the other person and nothing unread", mine[0])
+	}
+}

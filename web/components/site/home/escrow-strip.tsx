@@ -30,7 +30,7 @@ export function EscrowStrip() {
       </ul>
 
       <Link
-        href="/dashboard/escrow"
+        href="/buyer-protection"
         className="lb-press mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand px-6 text-[14px] font-semibold text-surface shadow-glow hover:bg-brand-deep lg:mt-0 lg:w-auto lg:shrink-0"
       >
         <CircleHelp className="h-5 w-5" aria-hidden />

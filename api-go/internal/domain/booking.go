@@ -181,7 +181,7 @@ type BookingService interface {
 	// CompleteBooking and MarkNoShow close a confirmed booking after its start time.
 	CompleteBooking(ctx context.Context, bookingID, actorID string, admin bool) (*Booking, error)
 	MarkNoShow(ctx context.Context, bookingID, actorID string, admin bool) (*Booking, error)
-	ListMyBookings(ctx context.Context, userID string) ([]Booking, error)
+	ListMyBookings(ctx context.Context, userID string, asClient bool) ([]Booking, error)
 	OnboardArtisan(ctx context.Context, userID string, artisan *Artisan) (*Artisan, error)
 	OnboardSeller(ctx context.Context, userID string, cacNumber string) error
 	GetArtisanByUserID(ctx context.Context, userID string) (*Artisan, error)

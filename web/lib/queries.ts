@@ -63,11 +63,18 @@ import {
 
 const CATALOGUE_STALE = 5 * 60 * 1000; // 5 minutes
 
-async function fetchProducts(search: string) {
-  const qs = new URLSearchParams({ limit: "100" });
-  if (search) qs.set("search", search);
-  const data = await apiFetch(`/products?${qs}`, productsResponseSchema);
-  return data.products.map(toProduct);
+const MAX_CATALOGUE_PAGES = 20;
+export async function fetchProducts(search: string) {
+  // The API gives 100 at a time; stores and the shop need all of them.
+  const found = new Map<string, Product>();
+  for (let page = 1; page <= MAX_CATALOGUE_PAGES; page++) {
+    const qs = new URLSearchParams({ limit: "100", page: String(page) });
+    if (search) qs.set("search", search);
+    const { products } = await apiFetch(`/products?${qs}`, productsResponseSchema);
+    products.map(toProduct).forEach(p => found.set(p.id, p));
+    if (products.length < 100) break;
+  }
+  return [...found.values()];
 }
 
 /* `search` is matched server-side (name/brand ILIKE, catalog/repository.go). */
@@ -90,12 +97,16 @@ export function useProducts(search = "", initialData?: Product[] | null, fetched
   });
 }
 
+/* One product, asked for by name: a product listed a moment ago, or beyond the
+   first page of the catalogue, still opens. `null` means it isn't on sale. */
 export function useProduct(slug: string) {
   return useQuery({
-    queryKey: ["products", ""],
+    queryKey: ["product", slug],
     staleTime: CATALOGUE_STALE,
-    queryFn: () => fetchProducts(""),
-    select: (list: Product[]) => list.find(p => p.slug === slug || p.id === slug) ?? null,
+    queryFn: () =>
+      apiFetch(`/products/${encodeURIComponent(slug)}`, productResponseSchema)
+        .then(r => toProduct(r.product))
+        .catch(e => { if (e instanceof ApiError && e.status === 404) return null; throw e; }),
   });
 }
 
@@ -137,12 +148,13 @@ export function useMyOrders(enabled: boolean) {
   });
 }
 
-export function useMyBookings(enabled: boolean) {
+/* `asClient` is for people who also take bookings: the ones they made themselves. */
+export function useMyBookings(enabled: boolean, asClient = false) {
   return useQuery({
-    queryKey: ["me", "bookings"],
+    queryKey: ["me", "bookings", asClient ? "client" : "own"],
     enabled,
     queryFn: async () => {
-      const data = await apiFetch("/me/bookings", bookingsResponseSchema, {});
+      const data = await apiFetch(asClient ? "/me/bookings?as=client" : "/me/bookings", bookingsResponseSchema, {});
       return (data.bookings ?? []).map(toMyBooking);
     },
   });

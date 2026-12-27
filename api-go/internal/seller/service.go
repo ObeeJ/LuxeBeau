@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -42,6 +43,11 @@ var ErrProductNotFound = errors.New("product not found")
 // name would otherwise share one, and shoppers could only ever open the first.
 func (s *Service) freeSlug(ctx context.Context, name string) (string, error) {
 	base := slugify(name)
+	// An all-number address would be read as a product number (a perfume called
+	// "212" would open product 212).
+	if _, err := strconv.ParseUint(base, 10, 64); err == nil {
+		base = "item-" + base
+	}
 	if base != "" {
 		taken, err := s.repo.SlugTaken(ctx, base)
 		if err != nil || !taken {

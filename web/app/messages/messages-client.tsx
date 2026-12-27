@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Loader2, Send } from "@/components/icons";
-import SiteShell, { Container } from "@/components/site/shell";
+import SiteShell, { Container, initials } from "@/components/site/shell";
 import { EmptyState, LoadError } from "@/components/site/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -22,8 +22,9 @@ import { API_BASE } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
 
-function ConvItem({ conv, active, myId, onClick }: { conv: Conversation; active: boolean; myId: string; onClick: () => void }) {
-  const otherId = conv.user_a === myId ? conv.user_b : conv.user_a;
+function ConvItem({ conv, active, onClick }: { conv: Conversation; active: boolean; onClick: () => void }) {
+  const name = conv.other_name || "LuxeBeau member";
+  const unread = active ? 0 : conv.unread ?? 0;
   return (
     <button
       type="button"
@@ -34,12 +35,18 @@ function ConvItem({ conv, active, myId, onClick }: { conv: Conversation; active:
       )}
     >
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-wash text-[13px] font-semibold text-brand-deep">
-        {otherId.slice(0, 2).toUpperCase()}
+        {initials(name)}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[14px] font-semibold">{otherId.slice(0, 8)}…</p>
+        <p className="truncate text-[14px] font-semibold">{name}</p>
+        {conv.last_body && <p className={cn("truncate text-[13px]", unread ? "font-semibold text-ink" : "text-muted")}>{conv.last_body}</p>}
         {conv.last_at && <p className="text-[12px] text-muted">{formatLagosDateTime(conv.last_at)}</p>}
       </div>
+      {unread > 0 && (
+        <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-surface">
+          {unread > 99 ? "99+" : unread}<span className="sr-only"> unread</span>
+        </span>
+      )}
     </button>
   );
 }
@@ -49,7 +56,7 @@ function Bubble({ msg, mine }: { msg: Message; mine: boolean }) {
     <div className={cn("flex", mine ? "justify-end" : "justify-start")}>
       <div className={cn(
         "max-w-[75%] rounded-[18px] px-4 py-2.5 text-[14px] leading-relaxed",
-        mine ? "rounded-br-[4px] bg-brand text-surface" : "rounded-bl-[4px] bg-canvas text-ink",
+        mine ? "rounded-br-[4px] bg-brand text-surface" : "rounded-bl-[4px] bg-surface text-ink shadow-soft",
       )}>
         <p>{msg.body}</p>
         {msg.created_at && (
@@ -66,13 +73,15 @@ function Thread({ convId, myId }: { convId: string; myId: string }) {
   const q = useMessages(convId);
   const send = useSendMessage();
   const [body, setBody] = useState("");
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const msgs = [...(q.data ?? [])].reverse();
   const parts = convId.split(":");
   const recipientId = parts[0] === myId ? parts[1] : parts[0];
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    // Scroll the chat itself, never the page around it.
+    const box = listRef.current;
+    box?.scrollTo?.({ top: box.scrollHeight });
   }, [msgs.length]);
 
   useEffect(() => {
@@ -88,8 +97,8 @@ function Thread({ convId, myId }: { convId: string; myId: string }) {
   };
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex-1 overflow-y-auto p-4 space-y-2">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div ref={listRef} className="flex-1 overflow-y-auto p-4 space-y-2">
         {q.isLoading ? (
           <div className="space-y-2">
             {[1, 2, 3].map(i => <Skeleton key={i} className="h-10 w-3/4 rounded-[18px]" />)}
@@ -101,7 +110,6 @@ function Thread({ convId, myId }: { convId: string; myId: string }) {
         ) : (
           msgs.map(m => <Bubble key={m.id} msg={m} mine={m.sender_id === myId} />)
         )}
-        <div ref={bottomRef} />
       </div>
       {send.isError && <p role="alert" className="px-4 pb-1 text-[13px] text-destructive">Your message wasn&apos;t sent. Please try again.</p>}
       <form onSubmit={submit} className="flex items-end gap-2 border-t border-hairline p-3">
@@ -137,14 +145,10 @@ export default function MessagesClient() {
   const toParam = searchParams.get("to");
   const qc = useQueryClient();
   const convs = useConversations(Boolean(user));
-  const [activeConvId, setActiveConvId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (toParam && user) {
-      const id = [user.id, toParam].sort().join(":");
-      setActiveConvId(id);
-    }
-  }, [toParam, user]);
+  // Until someone picks a chat (or goes back to the list), the link decides.
+  const [picked, setActiveConvId] = useState<string | null | undefined>(undefined);
+  const linked = toParam && user ? [user.id, toParam].sort().join(":") : null;
+  const activeConvId = picked === undefined ? linked : picked;
 
   // SSE realtime
   useEffect(() => {
@@ -185,7 +189,7 @@ export default function MessagesClient() {
 
   return (
     <SiteShell footer={false}>
-      <div className="flex h-[calc(100dvh-3.5rem)] md:h-dvh">
+      <div className="flex h-[calc(100dvh-7.5rem-env(safe-area-inset-bottom))] md:h-dvh">
         <aside className={cn(
           "flex w-full flex-col border-r border-hairline bg-surface md:w-80 md:shrink-0",
           activeConvId && "hidden md:flex",
@@ -208,7 +212,6 @@ export default function MessagesClient() {
                   key={c.id}
                   conv={c}
                   active={c.id === activeConvId}
-                  myId={user.id}
                   onClick={() => setActiveConvId(c.id)}
                 />
               ))
@@ -216,16 +219,19 @@ export default function MessagesClient() {
           </div>
         </aside>
 
-        <div className={cn("flex flex-1 flex-col", !activeConvId && "hidden md:flex")}>
+        <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", !activeConvId && "hidden md:flex")}>
           {activeConvId ? (
             <>
-              <div className="flex h-14 items-center gap-3 border-b border-hairline px-4 md:hidden">
+              <div className="flex h-14 shrink-0 items-center gap-3 border-b border-hairline px-4">
                 <button type="button" onClick={() => setActiveConvId(null)}
-                  className="text-[14px] text-muted hover:text-ink focus-visible:outline-none">
+                  className="text-[14px] text-muted hover:text-ink md:hidden">
                   ← Back
                 </button>
+                <h2 className="truncate text-[16px] font-semibold">
+                  {(convs.data ?? []).find(c => c.id === activeConvId)?.other_name || "New message"}
+                </h2>
               </div>
-              <Thread convId={activeConvId} myId={user.id} />
+              <Thread key={activeConvId} convId={activeConvId} myId={user.id} />
             </>
           ) : (
             <div className="hidden flex-1 items-center justify-center md:flex">

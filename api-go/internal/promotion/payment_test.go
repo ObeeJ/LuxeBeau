@@ -16,7 +16,7 @@ import (
 func setupTestDB(t *testing.T) *gorm.DB {
 	db, err := gorm.Open(sqlite.Open("file:"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{})
 	require.NoError(t, err)
-	err = db.AutoMigrate(&domain.FeaturedAd{}, &domain.Wallet{}, &domain.LedgerEntry{})
+	err = db.AutoMigrate(&domain.FeaturedAd{}, &domain.Wallet{}, &domain.LedgerEntry{}, &domain.User{})
 	require.NoError(t, err)
 
 	// Ensure platform wallet exists
@@ -25,7 +25,16 @@ func setupTestDB(t *testing.T) *gorm.DB {
 		Balance: 0,
 	})
 
+	for _, id := range []string{"m1", "rich", "poor", "merchant-1", "merchant-wallet-1", "merchant-poor", "merchant-card"} {
+		addSeller(t, db, id, true, "active")
+	}
+
 	return db
+}
+
+func addSeller(t *testing.T, db *gorm.DB, id string, approved bool, status string) {
+	t.Helper()
+	require.NoError(t, db.Create(&domain.User{ID: id, Name: id, Email: id + "@example.test", Role: "seller", Verified: approved, Status: status}).Error)
 }
 
 func TestAdCreatedAsPending(t *testing.T) {

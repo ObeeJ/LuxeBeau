@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "@/components/icons";
 import SiteShell from "@/components/site/shell";
-import { PartnerFrame, SignInPrompt } from "@/components/site/partner";
+import { PartnerFrame, SignInPrompt, StaffNotice, SwitchNotice } from "@/components/site/partner";
 import { ImageField } from "@/components/dashboard/image-field";
 import { FieldError } from "@/components/site/states";
 import { useAuth } from "@/lib/store";
@@ -177,8 +177,13 @@ export default function ArtisanOnboarding() {
           <Skeleton className="h-96 w-full rounded-[28px] bg-surface" />
         ) : !user ? (
           <SignInPrompt what="create an artisan profile" />
+        ) : user.role === "admin" ? (
+          <StaffNotice />
         ) : (
-          <ArtisanForm key={profile.data?.id ?? "new"} existing={profile.data} />
+          <div className="space-y-4">
+            {user.role === "seller" && <SwitchNotice from="seller" to="artisan" />}
+            <ArtisanForm key={profile.data?.id ?? "new"} existing={profile.data} />
+          </div>
         )}
       </PartnerFrame>
     </SiteShell>

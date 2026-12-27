@@ -20,7 +20,8 @@ interface NavItem {
 const NAV: NavItem[] = [
   { href: "/dashboard", label: "Account", show: () => true },
   { href: "/dashboard/escrow", label: "Trust", show: () => true },
-  { href: "/dashboard/seller", label: "Seller studio", show: r => r === "seller" || r === "admin" },
+  { href: "/messages", label: "Messages", show: role => Boolean(role) },
+  { href: "/dashboard/seller", label: "Seller studio", show: r => r === "seller" },
   { href: "/dashboard/artisan", label: "Artisan studio", show: r => r === "artisan" },
   { href: "/dashboard/admin", label: "Admin", show: r => r === "admin" },
 ];

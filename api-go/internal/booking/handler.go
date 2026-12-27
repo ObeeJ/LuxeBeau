@@ -142,7 +142,7 @@ func (h *BookingHandler) CreateBooking(c *gin.Context) {
 
 func (h *BookingHandler) ListMyBookings(c *gin.Context) {
 	userID, _ := c.Get("userID")
-	bookings, err := h.service.ListMyBookings(c.Request.Context(), userID.(string))
+	bookings, err := h.service.ListMyBookings(c.Request.Context(), userID.(string), c.Query("as") == "client")
 	if err != nil {
 		response.InternalError(c, "Failed to fetch bookings")
 		return
@@ -286,6 +286,10 @@ func (h *BookingHandler) OnboardArtisan(c *gin.Context) {
 		response.Forbidden(c, "Admin accounts can't become partners.")
 		return
 	}
+	if errors.Is(err, ErrOpenWork) {
+		response.Conflict(c, "Finish your open orders and bookings first, then switch.")
+		return
+	}
 	if err != nil {
 		h.logger.Error("onboard artisan failed", slog.Any("error", err))
 		response.InternalError(c, "We couldn't save your profile. Please try again.")
@@ -310,6 +314,10 @@ func (h *BookingHandler) OnboardSeller(c *gin.Context) {
 	err := h.service.OnboardSeller(c.Request.Context(), userID.(string), req.CACNumber)
 	if errors.Is(err, ErrRoleChangeNotAllowed) {
 		response.Forbidden(c, "Admin accounts can't become partners.")
+		return
+	}
+	if errors.Is(err, ErrOpenWork) {
+		response.Conflict(c, "Finish your open orders and bookings first, then switch.")
 		return
 	}
 	if err != nil {

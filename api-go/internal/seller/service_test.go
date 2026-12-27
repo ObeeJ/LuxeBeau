@@ -43,6 +43,14 @@ func TestCreateProduct_StampsSellerAndSlug(t *testing.T) {
 	}
 }
 
+func TestCreateProduct_NumberNameIsNotReadAsAProductNumber(t *testing.T) {
+	s, _ := newTestService(t)
+	p, err := s.CreateProduct(context.Background(), sellerA, &domain.Product{Name: "212", Brand: "b", Price: 1000, Category: "Fragrance"})
+	if err != nil || p.Slug != "item-212" {
+		t.Fatalf("slug = %q, err %v; want item-212", p.Slug, err)
+	}
+}
+
 func TestCreateProduct_RejectsInvalid(t *testing.T) {
 	s, _ := newTestService(t)
 	if _, err := s.CreateProduct(context.Background(), sellerA, &domain.Product{Name: "", Brand: "x", Price: 0}); err == nil {

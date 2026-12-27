@@ -39,7 +39,7 @@ func TestRealFlows_ConserveMoney(t *testing.T) {
 	if _, err := s.Dispute(ctx, resolved.ID, buyer, "wrong item"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Resolve(ctx, resolved.ID, "refund"); err != nil {
+	if _, err := s.Resolve(ctx, resolved.ID, "staff", "refund"); err != nil {
 		t.Fatal(err)
 	}
 

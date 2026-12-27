@@ -207,13 +207,14 @@ func (h *Handler) Get(c *gin.Context) {
 }
 
 func (h *Handler) Fund(c *gin.Context) {
-	uid, role := actor(c)
+	uid, _ := actor(c)
 	e, err := h.service.Get(c.Request.Context(), c.Param("id"))
 	if err != nil || e == nil {
 		response.NotFound(c, "Escrow not found")
 		return
 	}
-	if role != "admin" && e.BuyerID != uid {
+	// Funding spends the buyer's wallet, so not even an admin may do it for them.
+	if e.BuyerID != uid {
 		response.Fail(c, 403, "FORBIDDEN", "Only the buyer can fund this escrow.")
 		return
 	}
@@ -286,7 +287,8 @@ func (h *Handler) AdminResolve(c *gin.Context) {
 		response.BadRequest(c, "Decision must be 'release' or 'refund'.")
 		return
 	}
-	e, err := h.service.Resolve(c.Request.Context(), c.Param("id"), req.Decision)
+	uid, _ := actor(c)
+	e, err := h.service.Resolve(c.Request.Context(), c.Param("id"), uid, req.Decision)
 	if err != nil {
 		response.Conflict(c, err.Error())
 		return
