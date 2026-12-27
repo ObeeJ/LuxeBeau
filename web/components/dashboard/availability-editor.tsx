@@ -220,7 +220,7 @@ function UpcomingSlots() {
         ) : slots.isError ? (
           <LoadError onRetry={() => slots.refetch()} message="We couldn't load your times." />
         ) : byDate.length === 0 ? (
-          <EmptyState>No open times yet. Set your weekly hours above, or open an extra time.</EmptyState>
+          <EmptyState art="calendar" title="No open times yet">Set your weekly hours above, or open an extra time.</EmptyState>
         ) : (
           <ul className="divide-y divide-hairline">
             {byDate.map(([d, list]) => (

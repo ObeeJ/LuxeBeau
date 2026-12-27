@@ -6,7 +6,7 @@ import Link from "next/link";
 import { CheckCircle2, ChevronLeft, Loader2, Minus, Plus, ShieldCheck, X } from "@/components/icons";
 import SiteShell, { Container } from "@/components/site/shell";
 import { Photo } from "@/components/site/catalog";
-import { FieldError } from "@/components/site/states";
+import { EmptyState, FieldError } from "@/components/site/states";
 import { PageHeader } from "@/components/dashboard/widgets";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -237,10 +237,20 @@ export default function CartPage() {
       <SiteShell>
         <Container className="pt-8 md:pt-12">
           <PageHeader title="Your bag" />
-          <div className="mt-6 rounded-[32px] bg-surface p-8 text-center shadow-soft">
-            <p className="text-[16px] text-muted">Your bag is empty.</p>
-            <Button asChild className="mt-4"><Link href="/shop">Start shopping</Link></Button>
-          </div>
+          <EmptyState
+            size="page"
+            art="bag"
+            className="mb-16 mt-6"
+            title="Your bag is empty"
+            action={
+              <>
+                <Button asChild size="lg"><Link href="/shop">Start shopping</Link></Button>
+                <Button asChild size="lg" variant="outline"><Link href="/services">Book an artisan</Link></Button>
+              </>
+            }
+          >
+            Add something you love. We hold your money until you confirm it arrived.
+          </EmptyState>
         </Container>
       </SiteShell>
     );

@@ -32,7 +32,7 @@ export function Earnings({ onWithdraw }: { onWithdraw: () => void }) {
       </Panel>
 
       {e.completedJobs === 0 && e.upcomingJobs === 0 ? (
-        <Panel><EmptyState>Nothing recorded yet. Jobs you mark as complete after the appointment will show up here.</EmptyState></Panel>
+        <Panel><EmptyState art="chart" title="Nothing recorded yet">Mark a job complete after the appointment and it will count here.</EmptyState></Panel>
       ) : (
         <>
           <Figures
@@ -57,7 +57,7 @@ export function Earnings({ onWithdraw }: { onWithdraw: () => void }) {
 
           <Panel title="By service">
             {e.byService.length === 0 ? (
-              <EmptyState>No completed jobs yet.</EmptyState>
+              <EmptyState title="No completed jobs yet" />
             ) : (
               <Table head={["Service", "Jobs", "Value"]} minWidth={360}>
                 {e.byService.map(s => (

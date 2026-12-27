@@ -276,7 +276,7 @@ export function Withdraw({ onVerify }: { onVerify?: () => void }) {
         ) : history.isError ? (
           <LoadError onRetry={() => history.refetch()} message="We couldn't load your withdrawals." />
         ) : (history.data ?? []).length === 0 ? (
-          <EmptyState>No withdrawals yet.</EmptyState>
+          <EmptyState art="vault" title="No withdrawals yet">Money you move to your bank will be listed here.</EmptyState>
         ) : (
           <RecordList>{(history.data ?? []).map(w => <HistoryRow key={w.id} w={w} />)}</RecordList>
         )}

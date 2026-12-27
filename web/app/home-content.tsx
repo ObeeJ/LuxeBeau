@@ -16,7 +16,9 @@ import { FeaturedSpotlight } from "@/components/site/home/featured-spotlight";
 import { EscrowStrip } from "@/components/site/home/escrow-strip";
 import { JoinRow } from "@/components/site/home/join-row";
 import { CategoryGrid, EditCards } from "@/components/site/home/explore";
-import { CardSkeletonGrid, LoadError } from "@/components/site/states";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { CardSkeletonGrid, EmptyState, LoadError } from "@/components/site/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Cascade } from "@/components/motion/cascade";
 import { useArtisans, useProducts } from "@/lib/queries";
@@ -44,6 +46,9 @@ export default function HomeContent({ initialProducts, initialArtisans, fetchedA
 
   const list = useMemo(() => products.data ?? [], [products.data]);
   const artisanList = useMemo(() => artisans.data ?? [], [artisans.data]);
+
+  // A brand-new shop: one clear welcome instead of the same gap in every section.
+  const noProducts = products.isSuccess && list.length === 0;
 
   const categories = useMemo(() => {
     const groups = new Map<string, { image?: string; products: Product[] }>();
@@ -177,14 +182,30 @@ export default function HomeContent({ initialProducts, initialArtisans, fetchedA
           </section>
         )}
 
-        <section aria-label="Top rated beauty">
+        {noProducts && (
+          <EmptyState
+            size="page"
+            art="shelf"
+            title="The shelves are being filled"
+            action={
+              <>
+                <Button asChild size="lg"><Link href="/partnership/seller">Open your shop</Link></Button>
+                <Button asChild size="lg" variant="outline"><Link href="/buyer-protection">See how buying works</Link></Button>
+              </>
+            }
+          >
+            Every seller is checked before they can list, so the first products take a little time. Do you sell beauty? Be one of the first here.
+          </EmptyState>
+        )}
+
+        {!noProducts && <section aria-label="Top rated beauty">
           <SectionHeader title="Top rated beauty" href="/shop?sort=rating" />
           {railState(
             "We couldn't load top products. Please try again.",
             topRated,
             "Top rated beauty",
           )}
-        </section>
+        </section>}
 
         <section aria-label="Trust protection">
           <p className="lb-rise mb-6 max-w-[16em] text-[32px] font-extrabold leading-[1.05] tracking-[-0.045em] sm:text-[44px]">
@@ -215,14 +236,14 @@ export default function HomeContent({ initialProducts, initialArtisans, fetchedA
           </section>
         )}
 
-        <section aria-label="New arrivals">
+        {!noProducts && <section aria-label="New arrivals">
           <SectionHeader title="New arrivals" href="/shop" />
           {railState(
             "We couldn't load new arrivals. Please try again.",
             newIn,
             "New arrivals",
           )}
-        </section>
+        </section>}
 
         {loved.length > 0 && (
           <section aria-label="Loved by everyone">
@@ -248,7 +269,14 @@ export default function HomeContent({ initialProducts, initialArtisans, fetchedA
               message="We couldn't load artisans. Please try again."
             />
           ) : artisanList.length === 0 ? (
-            <p className="text-[16px] text-muted">Verified artisans will be listed soon.</p>
+            <EmptyState
+              size="page"
+              art="mirror"
+              title="The first chairs are open"
+              action={<Button asChild size="lg"><Link href="/partnership/artisan">Join as an artisan</Link></Button>}
+            >
+              Braiders, barbers and makeup artists appear here once we have approved them. Set your hours and clients can book you.
+            </EmptyState>
           ) : (
             <ProductRail label="Beauty artisans">
               {artisanList.map((a, idx) => (

@@ -11,9 +11,10 @@ import { BookingRow } from "@/components/dashboard/booking-row";
 import { EmptyState, LoadError } from "@/components/site/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { AccountOverview } from "@/components/dashboard/account-overview";
 import { useAuth } from "@/lib/store";
 import { useMyBookings, useMyOrders, useUpdateProfile, useWallet } from "@/lib/queries";
-import { formatNaira, lagosToday } from "@/lib/format";
+import { lagosToday } from "@/lib/format";
 import { type MyBooking, type MyOrder } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -137,8 +138,8 @@ export default function DashboardHome() {
           ) : orders.isError ? (
             <LoadError onRetry={() => orders.refetch()} message="We couldn't load your orders." />
           ) : ordersList.length === 0 ? (
-            <EmptyState>
-              No orders yet. <Link href="/shop" className="text-ink underline underline-offset-4">Start shopping</Link>
+            <EmptyState art="parcel" title="No orders yet" action={<Button asChild><Link href="/shop">Start shopping</Link></Button>}>
+              When you buy something, you can follow it here from payment to your door.
             </EmptyState>
           ) : (
             <RecordList>
@@ -167,8 +168,8 @@ export default function DashboardHome() {
             <Panel><LoadError onRetry={() => bookings.refetch()} message="We couldn't load your bookings." /></Panel>
           ) : bookingsList.length === 0 ? (
             <Panel>
-              <EmptyState>
-                No bookings yet. <Link href="/services" className="text-ink underline underline-offset-4">Find an artisan</Link>
+              <EmptyState art="calendar" title="No bookings yet" action={<Button asChild><Link href="/services">Find an artisan</Link></Button>}>
+                Pick an artisan and a time. Your appointments will wait for you here.
               </EmptyState>
             </Panel>
           ) : (
@@ -208,30 +209,7 @@ export default function DashboardHome() {
               </div>
             </form>
           ) : (
-            <>
-              <dl className="divide-y divide-hairline text-[14px] tracking-[-0.014em]">
-                {[
-                  ["Name", user.name],
-                  ["Email", user.email],
-                  ["Phone", user.phone || "Not added"],
-                  ["State", user.jurisdiction || "Not added"],
-                  ["Wallet balance", wallet.data ? formatNaira(wallet.data.balanceNGN) : "Unavailable"],
-                ].map(([k, v]) => (
-                  <div key={k} className="flex justify-between gap-4 py-3">
-                    <dt className="text-muted">{k}</dt>
-                    <dd className="text-right">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-              <Button variant="outline" size="sm" className="mt-4" onClick={startEdit}>Edit profile</Button>
-              {user.role === "buyer" && (
-                <p className="mt-5 text-[14px] tracking-[-0.014em] text-muted">
-                  Selling beauty products or offering services?{" "}
-                  <Link href="/partnership/seller" className="text-ink underline underline-offset-4">Sell on LuxeBeau</Link> or{" "}
-                  <Link href="/partnership/artisan" className="text-ink underline underline-offset-4">join as an artisan</Link>.
-                </p>
-              )}
-            </>
+            <AccountOverview user={user} walletNGN={wallet.data?.balanceNGN} walletLoading={wallet.isLoading} onEdit={startEdit} />
           )}
         </Panel>
       )}

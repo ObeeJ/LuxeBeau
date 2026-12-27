@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Container } from "@/components/site/shell";
@@ -7,6 +8,7 @@ import { ArtisanCard, SearchBar } from "@/components/site/catalog";
 import { Segmented } from "@/components/site/filters";
 import { Home, LayoutGrid, MapPin, Store } from "@/components/icons";
 import { EmptyState, LoadError } from "@/components/site/states";
+import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/dashboard/widgets";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useArtisans } from "@/lib/queries";
@@ -51,10 +53,13 @@ export default function ServicesContent({ initialArtisans, fetchedAt }: Props) {
     [artisans, city, visit, q],
   );
 
+  const noArtisans = !isLoading && !isError && artisans.length === 0;
+
   return (
     <Container className="pt-8 md:pt-12">
       <PageHeader title={q ? `Artisans for "${q}"` : "Book an artisan"} />
 
+      {!noArtisans && <>
       <div className="mt-5 max-w-[480px]">
         <SearchBar
           key={q}
@@ -110,6 +115,7 @@ export default function ServicesContent({ initialArtisans, fetchedAt }: Props) {
           );
         })}
       </div>
+      </>}
 
       <div className="mt-6">
         {isLoading && artisans.length === 0 ? (
@@ -128,11 +134,35 @@ export default function ServicesContent({ initialArtisans, fetchedAt }: Props) {
             message="We couldn't load artisans. Please try again."
           />
         ) : visible.length === 0 ? (
-          <EmptyState>
-            {artisans.length === 0
-              ? "Artisans are joining soon."
-              : "No artisans match these filters."}
-          </EmptyState>
+          noArtisans ? (
+            <EmptyState
+              size="page"
+              art="mirror"
+              title="The first chairs are open"
+              action={
+                <>
+                  <Button asChild size="lg"><Link href="/partnership/artisan">Join as an artisan</Link></Button>
+                  <Button asChild size="lg" variant="outline"><Link href="/shop">Browse the shop</Link></Button>
+                </>
+              }
+            >
+              Braiders, barbers, nail and makeup artists appear here once we have approved them.
+            </EmptyState>
+          ) : (
+            <EmptyState
+              size="page"
+              art="search"
+              title={q ? `No artisans match “${searchParams.get("q")?.trim()}”` : "No artisans here yet"}
+              action={
+                <>
+                  {(city || visit !== "any") && <Button onClick={() => { setCity(""); setVisit("any"); }}>Clear filters</Button>}
+                  {q && <Button asChild variant={city || visit !== "any" ? "outline" : "default"}><Link href="/services">See all artisans</Link></Button>}
+                </>
+              }
+            >
+              Try another city, or include artisans who come to you.
+            </EmptyState>
+          )
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {visible.map((a) => (

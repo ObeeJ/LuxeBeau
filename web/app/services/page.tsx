@@ -1,5 +1,7 @@
 import { Suspense } from "react";
-import SiteShell from "@/components/site/shell";
+import SiteShell, { Container } from "@/components/site/shell";
+import { CardSkeletonGrid } from "@/components/site/states";
+import { PageHeader } from "@/components/dashboard/widgets";
 import { fetchArtisansServer, fetchedAtNow } from "@/lib/server-api";
 import ServicesContent from "./services-content";
 
@@ -9,7 +11,14 @@ export default async function ServicesPage() {
   const artisans = await fetchArtisansServer();
   return (
     <SiteShell>
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={
+          <Container className="pt-8 md:pt-12">
+            <PageHeader title="Book an artisan" />
+            <CardSkeletonGrid className="mt-6" />
+          </Container>
+        }
+      >
         <ServicesContent initialArtisans={artisans ?? undefined} fetchedAt={fetchedAtNow()} />
       </Suspense>
     </SiteShell>

@@ -526,6 +526,37 @@ button:hover > span > svg {
   display: none;
 }
 
+/* Empty screens (components/site/empty-art.tsx). Pieces arrive in order (--i),
+   the words follow, then the button. All of it rests within a few seconds. */
+.lb-empty svg [class*="es-"] { transform-box: fill-box; transform-origin: 50% 100%; }
+.lb-empty .es-drop { animation: es-drop 0.8s calc(var(--i) * 0.09s + 0.1s) var(--spring) both; }
+.lb-empty .es-left { animation: es-left 0.7s calc(var(--i) * 0.12s + 0.1s) var(--spring) both; }
+.lb-empty .es-right { animation: es-right 0.7s calc(var(--i) * 0.12s + 0.1s) var(--spring) both; }
+.lb-empty .es-pop,
+.lb-empty .es-spark { transform-origin: 50% 50%; animation: es-pop 0.55s calc(var(--i) * 0.08s + 0.2s) var(--spring) both; }
+.lb-empty .es-grow { animation: es-grow 0.8s calc(var(--i) * 0.1s + 0.15s) var(--spring) both; }
+.lb-empty .es-close { animation: es-close 0.7s 0.5s var(--spring) both; }
+.lb-empty .es-draw { stroke-dashoffset: 0; animation: es-fade 0.5s ease-out both; }
+.lb-empty .es-late { animation-delay: 1s; }
+.lb-empty .es-sway { animation: es-sway 1.3s 0.9s ease-in-out 2; }
+.lb-empty .es-sweep { animation: es-sweep 1.4s 0.9s ease-in-out both; }
+.lb-empty .es-type { transform-origin: 50% 50%; animation: es-type 0.9s calc(var(--i) * 0.14s + 0.9s) ease-in-out 3; }
+.lb-empty .es-seek { animation: es-seek 3s 0.3s cubic-bezier(0.45, 0, 0.3, 1); }
+.lb-empty-text { animation: es-text 0.5s 0.18s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.lb-empty-action { animation: es-text 0.5s 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes es-drop { from { transform: translateY(-46px) scale(0.92); opacity: 0; } }
+@keyframes es-left { from { transform: translateX(-34px); opacity: 0; } }
+@keyframes es-right { from { transform: translateX(34px); opacity: 0; } }
+@keyframes es-pop { from { transform: scale(0); } }
+@keyframes es-grow { from { transform: scaleY(0); } }
+@keyframes es-close { from { transform: translateY(-13px); } }
+@keyframes es-fade { from { opacity: 0; } }
+@keyframes es-sway { 25% { transform: rotate(-3.5deg); } 75% { transform: rotate(3.5deg); } }
+@keyframes es-sweep { from { transform: translateX(-22px); opacity: 0; } 60% { opacity: 1; } }
+@keyframes es-type { 40% { transform: translateY(-6px); } }
+@keyframes es-seek { 25% { transform: translateX(-58px); } 65% { transform: translateX(58px); } }
+@keyframes es-text { from { transform: translateY(12px); opacity: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
 
   *,

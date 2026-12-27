@@ -87,7 +87,7 @@ export function ApplicationsPanel({ enabled }: { enabled: boolean }) {
       ) : apps.isError ? (
         <LoadError onRetry={() => apps.refetch()} message="We couldn't load applications." />
       ) : (apps.data ?? []).length === 0 ? (
-        <EmptyState>No one is waiting. New seller and artisan sign-ups appear here.</EmptyState>
+        <EmptyState art="mirror" title="All caught up">No one is waiting. New seller and artisan sign-ups appear here.</EmptyState>
       ) : (
         <ul className="divide-y divide-hairline">
           {apps.data!.map(a => <ApplicationCard key={a.user.id} app={a} />)}

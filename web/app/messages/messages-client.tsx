@@ -97,7 +97,7 @@ function Thread({ convId, myId }: { convId: string; myId: string }) {
         ) : q.isError ? (
           <LoadError onRetry={() => q.refetch()} message="We couldn't load messages." />
         ) : msgs.length === 0 ? (
-          <EmptyState>No messages yet. Say hello.</EmptyState>
+          <EmptyState art="chat" title="Say hello" className="bg-transparent">Ask about a product, a size or a time that suits you.</EmptyState>
         ) : (
           msgs.map(m => <Bubble key={m.id} msg={m} mine={m.sender_id === myId} />)
         )}
@@ -172,10 +172,11 @@ export default function MessagesClient() {
     return (
       <SiteShell>
         <Container className="flex min-h-[60vh] items-center justify-center">
-          <div className="text-center">
-            <h1 className="t-display">Messages</h1>
-            <p className="mt-2 text-[16px] text-muted">Sign in to view your messages.</p>
-            <Button asChild className="mt-4"><Link href="/signin">Sign in</Link></Button>
+          <div className="w-full max-w-xl">
+            <h1 className="sr-only">Messages</h1>
+            <EmptyState size="page" art="chat" title="Your messages live here" action={<Button asChild size="lg"><Link href="/signin">Sign in</Link></Button>}>
+              Sign in to talk to sellers and artisans.
+            </EmptyState>
           </div>
         </Container>
       </SiteShell>
@@ -200,7 +201,7 @@ export default function MessagesClient() {
             ) : convs.isError ? (
               <LoadError onRetry={() => convs.refetch()} message="We couldn't load conversations." />
             ) : (convs.data ?? []).length === 0 ? (
-              <div className="p-4"><EmptyState>No conversations yet.</EmptyState></div>
+              <div className="p-4"><EmptyState art="chat" title="No conversations yet" action={<Button asChild size="sm"><Link href="/services">Find an artisan</Link></Button>}>Message a seller or an artisan and the chat will appear here.</EmptyState></div>
             ) : (
               (convs.data ?? []).map(c => (
                 <ConvItem
@@ -228,7 +229,9 @@ export default function MessagesClient() {
             </>
           ) : (
             <div className="hidden flex-1 items-center justify-center md:flex">
-              <p className="text-[14px] text-muted">Select a conversation to start messaging.</p>
+              {(convs.data ?? []).length > 0 && (
+                <EmptyState art="chat" title="Pick a conversation" className="bg-transparent">Choose one on the left to read and reply.</EmptyState>
+              )}
             </div>
           )}
         </div>

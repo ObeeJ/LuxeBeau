@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/site/states";
 import { useEffect, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -233,7 +234,7 @@ function EditorialTemplate({ sf, owner, products, accent, onAccent }: any) {
         </div>
 
         {products.length === 0 ? (
-          <p className="text-sm text-muted py-8 text-center">No products are currently available in this collection.</p>
+          <EmptyState size="page" art="shelf" title="New pieces are on the way">This shop has nothing listed right now. Come back soon.</EmptyState>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
             {products.map((p: any) => (

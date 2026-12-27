@@ -42,6 +42,9 @@ export function Panel({
 }
 
 /* Segmented pill tabs with optional counts. */
+/* A scrolling row clips whatever leaves its box, so the padding leaves room for
+   the lift and glow of each tab. The margins (which replace the page's own
+   spacing) sit the row 4px higher and keep the usual gap below. */
 export function Tabs<T extends string>({
   value,
   onChange,
@@ -54,7 +57,7 @@ export function Tabs<T extends string>({
   label?: string;
 }) {
   return (
-    <div role="tablist" aria-label={label} className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+    <div role="tablist" aria-label={label} className="no-scrollbar -mx-4 mb-1 -mt-3 flex gap-1.5 overflow-x-auto px-4 pb-4 pt-2 sm:-mx-3 sm:px-3">
       {tabs.map(t => (
         <button
           key={t.id}

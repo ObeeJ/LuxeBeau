@@ -2,11 +2,13 @@
 
 import { Dropdown } from "@/components/site/dropdown";
 import { ArrowUpDown } from "@/components/icons";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Container } from "@/components/site/shell";
 import { CategoryPill, ProductCard, SearchBar } from "@/components/site/catalog";
 import { CardSkeletonGrid, EmptyState, LoadError } from "@/components/site/states";
+import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/dashboard/widgets";
 import { Cascade } from "@/components/motion/cascade";
 import { useProducts } from "@/lib/queries";
@@ -72,10 +74,15 @@ export default function ShopContent({ initialAll, fetchedAt }: Props) {
     return list;
   }, [results.data, category, audience, sort]);
 
+  const noProducts = all.isSuccess && all.data.length === 0;
+  const filtered = category !== "All" || audience !== "Everyone";
+
   return (
     <Container className="pt-8 md:pt-12">
       <PageHeader title={q ? `Results for "${q}"` : "Shop"} />
 
+      {/* Nothing to search or filter in a shop with no products. */}
+      {!noProducts && <>
       <div className="mt-6 flex flex-col gap-3 md:flex-row md:items-center">
         <SearchBar
           key={q}
@@ -136,6 +143,7 @@ export default function ShopContent({ initialAll, fetchedAt }: Props) {
           />
         ))}
       </div>
+      </>}
 
       <div className="mt-6 pb-16">
         {results.isLoading && !results.data ? (
@@ -146,11 +154,35 @@ export default function ShopContent({ initialAll, fetchedAt }: Props) {
             message="We could not load the shelf. Please try again."
           />
         ) : visible.length === 0 ? (
-          <EmptyState>
-            {q
-              ? `Nothing matches "${q}" yet. Try another product or brand.`
-              : "Nothing in this selection yet. Try selecting another category or audience."}
-          </EmptyState>
+          noProducts ? (
+            <EmptyState
+              size="page"
+              art="shelf"
+              title="The shelves are being filled"
+              action={
+                <>
+                  <Button asChild size="lg"><Link href="/partnership/seller">Open your shop</Link></Button>
+                  <Button asChild size="lg" variant="outline"><Link href="/services">Find an artisan</Link></Button>
+                </>
+              }
+            >
+              Every seller is checked before they can list. The first products will appear here as soon as they are approved.
+            </EmptyState>
+          ) : (
+            <EmptyState
+              size="page"
+              art="search"
+              title={q ? `Nothing matches “${q}”` : "Nothing in this selection"}
+              action={
+                <>
+                  {filtered && <Button onClick={() => { setCategory("All"); setAudience("Everyone"); }}>Clear filters</Button>}
+                  {q && <Button asChild variant={filtered ? "outline" : "default"}><Link href="/shop">See all products</Link></Button>}
+                </>
+              }
+            >
+              {q ? "Check the spelling, or try a shorter word like “butter” or a brand name." : "Try another category, or show products for everyone."}
+            </EmptyState>
+          )
         ) : (
           <>
             <p

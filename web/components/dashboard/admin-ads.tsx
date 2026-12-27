@@ -185,9 +185,9 @@ export function AdminAds({ enabled = true }: { enabled?: boolean }) {
         <p>This page is empty now.</p>
         <Button className="mt-3" size="sm" variant="outline" onClick={() => setPage(0)}>Back to the first page</Button>
       </EmptyState>
-    ) : <EmptyState>No ads yet. Ads appear here when a seller or artisan creates one.</EmptyState>;
+    ) : <EmptyState art="chart" title="No ads yet">Ads appear here when a seller or artisan creates one.</EmptyState>;
   } else if (visible.length === 0) {
-    body = <EmptyState>No ads on this page match that filter. Try another page or choose All.</EmptyState>;
+    body = <EmptyState art="search" title="No ads match">Try another page or choose All.</EmptyState>;
   } else {
     body = <AdsList ads={visible} runningId={runningId} onRun={run} />;
   }

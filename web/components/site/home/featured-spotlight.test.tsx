@@ -70,8 +70,18 @@ describe("FeaturedSpotlight Component", () => {
     fireEvent.click(buttons[1]);
 
     expect(screen.getByText("Ọsẹ Dúdú Honey Cleansing Bar")).toBeInTheDocument();
-    expect(screen.getByText(/Top Formulation/i)).toBeInTheDocument();
+    expect(screen.getByText("Featured product")).toBeInTheDocument();
     expect(screen.getByText("Shop Featured Product")).toBeInTheDocument();
+  });
+
+  it("invites sellers, and never shows a made-up brand, when there are no ads", () => {
+    mockUseFeaturedAds.mockReturnValue({ data: [], isLoading: false });
+    render(<FeaturedSpotlight />);
+
+    expect(screen.getByText("Your brand, right here")).toBeInTheDocument();
+    expect(screen.queryByText(/Adunni|NAFDAC/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("Start selling").closest("a")!);
+    expect(mockMutate).not.toHaveBeenCalled();
   });
 
   it("calls click tracking mutation when action link is clicked", () => {

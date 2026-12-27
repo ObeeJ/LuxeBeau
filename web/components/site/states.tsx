@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertCircle, RefreshCw } from "@/components/icons";
+import { EmptyArt, type EmptyArtName } from "@/components/site/empty-art";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -50,10 +51,47 @@ export function LoadError({
   );
 }
 
-export function EmptyState({ children, className }: { children: React.ReactNode; className?: string }) {
+/** Says what belongs here, why it is empty and what to do next.
+    `page` is for a whole screen or section, the default for a panel. */
+export function EmptyState({
+  art,
+  title,
+  children,
+  action,
+  size = "panel",
+  className,
+}: {
+  art?: EmptyArtName;
+  title?: string;
+  children?: React.ReactNode;
+  /** One main button, and at most one quieter one. */
+  action?: React.ReactNode;
+  size?: "panel" | "page";
+  className?: string;
+}) {
+  const page = size === "page";
   return (
-    <div className={cn("rounded-[20px] bg-canvas px-6 py-10 text-center text-[14px] tracking-[-0.014em] text-muted", className)} role="status">
-      {children}
+    <div
+      className={cn(
+        "lb-empty flex flex-col items-center text-center tracking-[-0.014em]",
+        page ? "rounded-[32px] bg-surface px-6 py-12 shadow-soft sm:py-16" : "rounded-[20px] bg-canvas px-6 py-9",
+        className,
+      )}
+    >
+      {art && <EmptyArt name={art} className={cn("h-auto", page ? "w-[230px] sm:w-[280px]" : "w-[168px]")} />}
+      <div role="status" className={cn("lb-empty-text", art && "mt-4")}>
+        {title && (
+          <p className={cn("text-balance font-extrabold text-ink", page ? "text-[24px] leading-[1.1] tracking-[-0.04em] sm:text-[30px]" : "text-[17px] tracking-[-0.025em]")}>
+            {title}
+          </p>
+        )}
+        {children && (
+          <div className={cn("mx-auto max-w-[42ch] text-pretty leading-relaxed text-muted", title && (page ? "mt-3" : "mt-1.5"), page ? "text-[16px]" : "text-[14px]")}>
+            {children}
+          </div>
+        )}
+      </div>
+      {action && <div className={cn("lb-empty-action flex flex-wrap items-center justify-center gap-2.5", page ? "mt-7" : "mt-5")}>{action}</div>}
     </div>
   );
 }

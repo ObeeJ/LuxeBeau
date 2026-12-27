@@ -155,7 +155,7 @@ export default function AdminDashboard() {
           {usersQuery.isLoading ? <Loading /> : usersQuery.isError ? (
             <LoadError onRetry={() => usersQuery.refetch()} message="We couldn't load users." />
           ) : users.length === 0 ? (
-            <EmptyState>No users match these filters.</EmptyState>
+            <EmptyState art="search" title="No users match" action={<Button size="sm" variant="outline" onClick={() => { setSearch(""); setRole("all"); setUserStatus("all"); }}>Clear filters</Button>}>Try another name, role or status.</EmptyState>
           ) : (
             <Table head={["Name", "Role", "Email verified", "Partner check", "Status", ""]} minWidth={860}>
               {users.map(u => (
@@ -200,7 +200,7 @@ export default function AdminDashboard() {
         <Panel aria-label="Orders">
           {orders.isLoading ? <Loading /> : orders.isError ? (
             <LoadError onRetry={() => orders.refetch()} message="We couldn't load orders." />
-          ) : (orders.data ?? []).length === 0 ? <EmptyState>No orders yet.</EmptyState> : (
+          ) : (orders.data ?? []).length === 0 ? <EmptyState art="parcel" title="No orders yet">Every order on LuxeBeau will be listed here.</EmptyState> : (
             <Table head={["Order", "Items", "Placed", "Payment", "Shipping", "Total"]} minWidth={760}>
               {(orders.data ?? []).map(o => (
                 <tr key={o.id}>
@@ -221,7 +221,7 @@ export default function AdminDashboard() {
         <Panel aria-label="Bookings">
           {bookings.isLoading ? <Loading /> : bookings.isError ? (
             <LoadError onRetry={() => bookings.refetch()} message="We couldn't load bookings." />
-          ) : (bookings.data ?? []).length === 0 ? <EmptyState>No bookings yet.</EmptyState> : (
+          ) : (bookings.data ?? []).length === 0 ? <EmptyState art="calendar" title="No bookings yet">Appointments appear here as clients book artisans.</EmptyState> : (
             <Table head={["Booking", "Service", "Client", "Artisan", "When", "Where", "Status"]} minWidth={860}>
               {(bookings.data ?? []).map(b => (
                 <tr key={b.id}>
@@ -243,7 +243,7 @@ export default function AdminDashboard() {
         <Panel aria-label="Products">
           {products.isLoading ? <Loading /> : products.isError ? (
             <LoadError onRetry={() => products.refetch()} message="We couldn't load products." />
-          ) : (products.data ?? []).length === 0 ? <EmptyState>No products listed.</EmptyState> : (
+          ) : (products.data ?? []).length === 0 ? <EmptyState art="shelf" title="No products listed" action={<Button size="sm" variant="outline" onClick={() => setTab("applications")}>Review applications</Button>}>Approve a seller and their products will show here.</EmptyState> : (
             <Table head={["Product", "Category", "Price", "Stock", ""]} minWidth={640}>
               {(products.data ?? []).map(p => (
                 <tr key={p.id}>
@@ -286,7 +286,7 @@ export default function AdminDashboard() {
         >
           {escrows.isLoading ? <Loading /> : escrows.isError ? (
             <LoadError onRetry={() => escrows.refetch()} message="We couldn't load trust payments." />
-          ) : (escrows.data ?? []).length === 0 ? <EmptyState>No trust payments in this state.</EmptyState> : (
+          ) : (escrows.data ?? []).length === 0 ? <EmptyState art="vault" title="Nothing here">No trust payments in this state.</EmptyState> : (
             <Table head={["Trust", "Title", "State", "Amount", ""]} minWidth={720}>
               {(escrows.data ?? []).map(e => (
                 <tr key={e.id}>

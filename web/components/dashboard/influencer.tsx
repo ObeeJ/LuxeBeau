@@ -112,7 +112,7 @@ function CommissionsPanel({ pkg, onBack }: { pkg: InfluencerPackage; onBack: () 
         ) : q.isError ? (
           <LoadError onRetry={() => q.refetch()} message="We couldn't load commissions." />
         ) : list.length === 0 ? (
-          <EmptyState>No commissions yet. Share the referral link to start earning.</EmptyState>
+          <EmptyState art="chart" title="No commissions yet">Share the referral link. Each sale it brings shows up here.</EmptyState>
         ) : (
           <RecordList>{list.map(c => <CommissionRow key={c.id} c={c} />)}</RecordList>
         )}

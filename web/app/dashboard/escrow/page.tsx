@@ -92,7 +92,7 @@ export default function EscrowCenter() {
         <div className="grid gap-6 lg:grid-cols-2">
           <Panel title="Paying">
             {buying.length === 0 ? (
-              <EmptyState>No trust payments yet.</EmptyState>
+              <EmptyState art="vault" title="Nothing on hold">When you pay for something, your money waits here until you confirm it arrived.</EmptyState>
             ) : (
               <RecordList>
                 {buying.map(e => (
@@ -131,7 +131,7 @@ export default function EscrowCenter() {
           {canSell && (
             <Panel title="Receiving">
               {selling.length === 0 ? (
-                <EmptyState>No incoming payments yet. When a customer pays for your products, the money appears here until they confirm delivery.</EmptyState>
+                <EmptyState art="vault" title="No incoming payments yet" action={<Button size="sm" onClick={() => setShowForm(true)}>Create a trust link</Button>}>Send a customer a payment link. Their money shows here until they confirm delivery.</EmptyState>
               ) : (
                 <RecordList>
                   {selling.map(e => (

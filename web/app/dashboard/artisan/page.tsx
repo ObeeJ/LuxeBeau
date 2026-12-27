@@ -127,7 +127,11 @@ export default function ArtisanDashboard() {
           ) : bookings.isError ? (
             <Panel><LoadError onRetry={() => bookings.refetch()} message="We couldn't load your bookings." /></Panel>
           ) : list.length === 0 ? (
-            <Panel><EmptyState>No bookings yet. Share your public page to start receiving requests.</EmptyState></Panel>
+            <Panel>
+              <EmptyState art="calendar" title="Your calendar is open" action={<Button onClick={() => setTab("availability")}>Set your hours</Button>}>
+                Add your services and hours, then share your public page. New requests appear here for you to confirm.
+              </EmptyState>
+            </Panel>
           ) : (
             <>
               {pending.length > 0 && (

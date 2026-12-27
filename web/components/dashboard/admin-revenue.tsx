@@ -119,7 +119,7 @@ function RevenueBody({ from, to, group }: { from: string; to: string; group: Gro
       </dl>
 
       {isEmptyRevenue(r) ? (
-        <EmptyState>No revenue in this range. Try a longer period; fees and ad payments show up here once orders and promotions are paid.</EmptyState>
+        <EmptyState art="chart" title="No revenue in this range">Try a longer period. Fees and ad payments show up once orders and promotions are paid.</EmptyState>
       ) : (
         <div className="rounded-[24px] bg-canvas p-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">

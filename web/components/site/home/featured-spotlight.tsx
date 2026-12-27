@@ -24,63 +24,46 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
-const DEFAULT_ADS: FeaturedAd[] = [
-  {
-    id: "f0000000-0000-0000-0000-000000000001",
-    merchant_id: "00000000-0000-0000-0000-000000000002",
-    type: "storefront",
-    target_id: "adunni-organics",
-    title: "Adunni Organics",
-    tagline: "Handcrafted Luxury Skincare · Melanin-First Formulations",
-    description:
-      "Pure African black soap whipped with Ijebu wild honey, Zobo-petal AHA toners, and cold-pressed botanical oils handcrafted in small batches.",
-    badge: "Curated Brand Spotlight",
-    image_url: "/images/photos/facial-treatment.webp",
-    link_url: "/s/adunni-organics",
-    plan: "annual",
-    amount_kobo: 12000000,
-    status: "active",
-    clicks_count: 0,
-    impressions_count: 0,
-  },
-  {
-    id: "f0000000-0000-0000-0000-000000000002",
-    merchant_id: "00000000-0000-0000-0000-000000000002",
-    type: "product",
-    target_id: "ose-dudu-honey-cleansing-bar",
-    title: "Ọsẹ Dúdú Honey Cleansing Bar",
-    tagline: "Raw African black soap whipped with wild honey & unrefined shea",
-    description:
-      "Balances oily and combination skin without stripping. Free of sulphates, parabens, and synthetic fragrance. Cold-processed in Ibadan.",
-    badge: "Spotlight Product",
-    image_url: "/images/photos/skin-cream.webp",
-    link_url: "/shop/ose-dudu-honey-cleansing-bar",
-    plan: "30_days",
-    amount_kobo: 1500000,
-    status: "active",
-    clicks_count: 0,
-    impressions_count: 0,
-  },
-];
+/* Shown while nobody has booked the spotlight: an open invitation, never a
+   made-up brand. */
+const OPEN_SPOT: FeaturedAd = {
+  id: "open-spot",
+  merchant_id: "",
+  type: "storefront",
+  target_id: "",
+  title: "Your brand, right here",
+  tagline: "This spotlight is open",
+  description:
+    "Sell on LuxeBeau and put your shop in front of everyone who lands on this page. Buyers pay safely, and you are paid when they confirm delivery.",
+  badge: "",
+  image_url: "/images/photos/facial-treatment.webp",
+  link_url: "/partnership/seller",
+  plan: "7_days",
+  amount_kobo: 0,
+  status: "active",
+  clicks_count: 0,
+  impressions_count: 0,
+};
 
 export function FeaturedSpotlight() {
   const { data: adsData } = useFeaturedAds(6);
   const clickMutation = useRecordAdClick();
 
-  const ads = adsData && adsData.length > 0 ? adsData : DEFAULT_ADS;
+  const ads = adsData && adsData.length > 0 ? adsData : [OPEN_SPOT];
   const [currentIndex, setCurrentIndex] = useState(0);
   const [billingCycle, setBillingCycle] = useState<"monthly" | "annual">("annual");
 
   const activeAd = ads[currentIndex] || ads[0];
 
   const handleClick = (ad: FeaturedAd) => {
-    if (ad.id && !ad.id.startsWith("f0000000")) {
+    if (ad.id && ad.id !== OPEN_SPOT.id) {
       clickMutation.mutate(ad.id);
     }
   };
 
   if (!activeAd) return null;
 
+  const open = activeAd.id === OPEN_SPOT.id;
   const isStorefront = activeAd.type === "storefront";
   const displayImage =
     activeAd.image_url && !activeAd.image_url.startsWith("http")
@@ -108,11 +91,11 @@ export function FeaturedSpotlight() {
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 border-b border-hairline/70 pb-5">
         <div className="flex items-center gap-2.5 text-[12px] tracking-wide text-muted">
           <span className="font-bold uppercase tracking-[0.08em] text-brand">
-            Curated Spotlight
+            {open ? "Spotlight" : "Curated Spotlight"}
           </span>
           <span className="text-hairline font-light">/</span>
           <span className="font-semibold text-ink">
-            {isStorefront ? "Verified Atelier" : "Top Formulation"}
+            {open ? "Open spot" : isStorefront ? "Featured shop" : "Featured product"}
           </span>
         </div>
 
@@ -162,10 +145,9 @@ export function FeaturedSpotlight() {
               <h3 className="text-[28px] font-extrabold leading-[1.04] tracking-[-0.04em] text-ink sm:text-[36px]">
                 {activeAd.title}
               </h3>
-              <CheckCircle2
-                className="h-5 w-5 shrink-0 text-brand"
-                aria-label="Verified Authenticity"
-              />
+              {!open && (
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-brand" aria-label="Approved seller" />
+              )}
             </div>
 
             {activeAd.tagline && (
@@ -189,7 +171,7 @@ export function FeaturedSpotlight() {
             </span>
             <span className="flex items-center gap-1.5 font-medium text-ink">
               <BadgeCheck className="h-4 w-4 text-brand" aria-hidden />
-              NAFDAC Quality Tested
+              Approved sellers only
             </span>
             <span className="flex items-center gap-1.5 font-medium text-ink">
               <Naira className="h-4 w-4 text-brand" aria-hidden />
@@ -204,7 +186,7 @@ export function FeaturedSpotlight() {
               onClick={() => handleClick(activeAd)}
               className="lb-press inline-flex h-13 items-center gap-2 rounded-full bg-brand px-8 text-[15px] font-semibold text-surface shadow-glow hover:bg-brand-deep transition-all duration-200"
             >
-              <span>{isStorefront ? "Explore Storefront" : "Shop Featured Product"}</span>
+              <span>{open ? "Start selling" : isStorefront ? "Explore Storefront" : "Shop Featured Product"}</span>
               <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
 

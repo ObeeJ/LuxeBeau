@@ -158,9 +158,8 @@ export default function SellerDashboard() {
           ) : productsQuery.isError ? (
             <LoadError onRetry={() => productsQuery.refetch()} message="We couldn't load your products." />
           ) : products.length === 0 ? (
-            <EmptyState>
-              No products yet.{" "}
-              <button onClick={() => setEditing({ mode: "new" })} className="text-ink underline underline-offset-4">Add your first product</button>
+            <EmptyState art="shelf" title="Your shelf is ready" action={<Button onClick={() => setEditing({ mode: "new" })}>Add your first product</Button>}>
+              Give it a name, a price and how many you have. Shoppers see it once your account is approved.
             </EmptyState>
           ) : (
             <>
@@ -203,7 +202,9 @@ export default function SellerDashboard() {
           ) : salesQuery.isError ? (
             <LoadError onRetry={() => salesQuery.refetch()} message="We couldn't load your orders." />
           ) : sales.length === 0 ? (
-            <EmptyState>No orders yet. Orders that include your products appear here.</EmptyState>
+            <EmptyState art="parcel" title="No orders yet" action={products.length === 0 ? <Button onClick={() => setTab("products")}>Add a product</Button> : <Button variant="outline" onClick={() => setTab("storefront")}>Set up your storefront</Button>}>
+              We email you when someone buys, and the order appears here ready to send.
+            </EmptyState>
           ) : (
             <RecordList>
               {sales.map(o => <SaleRow key={o.id} order={o} />)}

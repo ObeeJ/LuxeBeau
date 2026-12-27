@@ -353,7 +353,7 @@ export function Promote() {
         ) : myAds.isError ? (
           <LoadError onRetry={() => myAds.refetch()} message="We couldn't load your ads." />
         ) : (myAds.data ?? []).length === 0 ? (
-          <EmptyState>You have no ads yet. Create your first one above.</EmptyState>
+          <EmptyState art="chart" title="No ads yet">Create your first one above to reach more shoppers.</EmptyState>
         ) : (
           <RecordList>
             {(myAds.data ?? []).map(ad => (
