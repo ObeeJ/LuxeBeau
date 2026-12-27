@@ -77,7 +77,7 @@ func (h *Handler) CreatePromotion(c *gin.Context) {
 	ad, err := h.service.CreatePromotion(c.Request.Context(), merchantID, input)
 	if err != nil {
 		h.logger.Warn("create promotion failed", slog.Any("error", err))
-		if errors.Is(err, ErrNotApproved) || errors.Is(err, ErrPaidClosed) || errors.Is(err, ErrIntroOver) || errors.Is(err, ErrLaunchUsed) || errors.Is(err, ErrLaunchFull) {
+		if errors.Is(err, ErrNotApproved) || errors.Is(err, ErrPaidClosed) || errors.Is(err, ErrIntroOver) || errors.Is(err, ErrWeeksAhead) || errors.Is(err, ErrLaunchUsed) || errors.Is(err, ErrLaunchFull) {
 			h.respondAdError(c, "create promotion", "", err)
 			return
 		}
@@ -126,6 +126,8 @@ func (h *Handler) respondAdError(c *gin.Context, action, adID string, err error)
 		response.Conflict(c, "That plan isn't open yet.")
 	case errors.Is(err, ErrIntroOver):
 		response.Conflict(c, "The starter offer has ended. Please choose one of the current plans.")
+	case errors.Is(err, ErrWeeksAhead):
+		response.Conflict(c, "You already have four extra weeks lined up. Pay for those first, or add more when one ends.")
 	case errors.Is(err, ErrLaunchUsed):
 		response.Conflict(c, "You've already had your free week.")
 	case errors.Is(err, ErrLaunchFull):

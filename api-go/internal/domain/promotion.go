@@ -32,6 +32,7 @@ const (
 
 	AdPriceWeeklyKobo int64 = 50000 // ₦500 for 7 days
 	WeeklyDays              = 7
+	WeeksAhead              = 4 // how many extra weeks a partner may line up
 	// FullAdsMembers is how many people must have joined before the full ads
 	// programme (7 days, 30 days, a year) opens by itself.
 	FullAdsMembers = 1000

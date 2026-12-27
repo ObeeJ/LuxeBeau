@@ -440,7 +440,7 @@ export function Promote({ startPlan }: { startPlan?: string }) {
                 key={ad.id}
                 ad={ad}
                 busy={busy === ad.id || busy === "verify"}
-                payable={!starter || ad.plan === "weekly"}
+                payable={starter === (ad.plan === "weekly")}
                 walletOk={canPayFromWallet(balance, ad.amount_kobo)}
                 onWallet={() => payExisting(ad, "wallet")}
                 onCard={() => payExisting(ad, "card")}

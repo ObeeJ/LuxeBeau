@@ -168,6 +168,14 @@ func TestWeeklyRenewal_StartsWhenTheFreeWeekEnds(t *testing.T) {
 		people[i] = domain.User{ID: fmt.Sprintf("member%d", i), Email: fmt.Sprintf("member%d@example.test", i), Phone: fmt.Sprintf("member%d", i), Role: "buyer", Status: "active"}
 	}
 	require.NoError(t, db.CreateInBatches(people, 50).Error)
+	saved, err := svc.CreatePromotion(ctx, "ada", in)
+	require.NoError(t, err, "a thousand unconfirmed sign-ups change nothing")
+	_, err = svc.CreatePromotion(ctx, "ada", in)
+	require.NoError(t, err)
+	_, err = svc.CreatePromotion(ctx, "ada", in)
+	require.ErrorIs(t, err, promotion.ErrWeeksAhead, "four extra weeks at most")
+	require.NoError(t, db.Model(&domain.User{}).Where("id LIKE ?", "member%").Update("email_verified", true).Error)
+	require.ErrorIs(t, svc.PayWithWallet(ctx, "ada", saved.ID), promotion.ErrIntroOver, "a saved-up week cannot be paid for later")
 	intro, _, err := svc.LaunchOffer(ctx)
 	require.NoError(t, err)
 	assert.False(t, intro, "a thousand members open the full programme")

@@ -53,6 +53,7 @@ var (
 	ErrNotApproved         = errors.New("your account must be approved before you can run ads")
 	ErrPaidClosed          = errors.New("paid ads are not open yet")
 	ErrIntroOver           = errors.New("the starter offer has ended; choose one of the current plans")
+	ErrWeeksAhead          = errors.New("you already have four extra weeks lined up")
 	ErrLaunchUsed          = errors.New("you have already had your free launch week")
 	ErrLaunchFull          = errors.New("all the free launch weeks have been taken")
 	ErrAdTooLong           = errors.New("shorten the ad's title or text and try again")
@@ -183,7 +184,7 @@ func (s *Service) CreatePromotion(ctx context.Context, merchantID string, input 
 
 	launch := input.Plan == domain.PlanLaunch
 	starter := launch || input.Plan == domain.PlanWeekly
-	intro, err := s.introOnly(ctx)
+	intro, err := s.introOnly(s.session(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -192,6 +193,18 @@ func (s *Service) CreatePromotion(ctx context.Context, merchantID string, input 
 	}
 	if !intro && starter {
 		return nil, ErrIntroOver
+	}
+	if input.Plan == domain.PlanWeekly && s.db != nil {
+		var ahead int64
+		if err := s.db.WithContext(ctx).Model(&domain.FeaturedAd{}).
+			Where("merchant_id = ? AND plan = ? AND (status = ? OR (status = ? AND starts_at > ?))",
+				merchantID, domain.PlanWeekly, domain.PromotionStatusPending, domain.PromotionStatusActive, now).
+			Count(&ahead).Error; err != nil {
+			return nil, fmt.Errorf("count extra weeks: %w", err)
+		}
+		if ahead >= domain.WeeksAhead {
+			return nil, ErrWeeksAhead
+		}
 	}
 
 	ad := &domain.FeaturedAd{
@@ -234,13 +247,24 @@ func (s *Service) CreatePromotion(ctx context.Context, merchantID string, input 
 // the full programme sooner.
 func (s *Service) SetLaunchOnly(on bool) { s.launchOnly = on }
 
+// session is the database for this request, or nil when running without one.
+func (s *Service) session(ctx context.Context) *gorm.DB {
+	if s.db == nil {
+		return nil
+	}
+	return s.db.WithContext(ctx)
+}
+
 // introOnly reports whether the shop is still too small for the full ads programme.
-func (s *Service) introOnly(ctx context.Context) (bool, error) {
-	if !s.launchOnly || s.db == nil {
+func (s *Service) introOnly(db *gorm.DB) (bool, error) {
+	if !s.launchOnly || db == nil {
 		return s.launchOnly, nil
 	}
 	var members int64
-	if err := s.db.WithContext(ctx).Model(&domain.User{}).Where("role IN ?", []string{"buyer", "seller", "artisan"}).Count(&members).Error; err != nil {
+	if err := db.Model(&domain.User{}).
+		// Real people only, so throwaway sign-ups cannot open the programme.
+		Where("role IN ? AND email_verified = ? AND status = ?", []string{"buyer", "seller", "artisan"}, true, "active").
+		Count(&members).Error; err != nil {
 		return true, fmt.Errorf("count members: %w", err)
 	}
 	return members < domain.FullAdsMembers, nil
@@ -264,7 +288,7 @@ func startAfterCurrent(tx *gorm.DB, ad *domain.FeaturedAd, now time.Time) (time.
 
 // LaunchOffer reports whether only the starter plans are on offer and how many are left.
 func (s *Service) LaunchOffer(ctx context.Context) (launchOnly bool, left int64, err error) {
-	intro, err := s.introOnly(ctx)
+	intro, err := s.introOnly(s.session(ctx))
 	if err != nil || !intro || s.db == nil {
 		return intro, 0, err
 	}
@@ -347,6 +371,18 @@ func (s *Service) PayWithWallet(ctx context.Context, merchantID string, adID str
 
 		if err := requireApproved(tx, merchantID); err != nil {
 			return err
+		}
+
+		// An unpaid starter week cannot be saved up and paid for after the offer
+		// ends. (A card payment that has already been taken is still honoured.)
+		if ad.Plan == domain.PlanWeekly {
+			intro, err := s.introOnly(tx)
+			if err != nil {
+				return err
+			}
+			if !intro {
+				return ErrIntroOver
+			}
 		}
 
 		// 1. Conditional UPDATE: atomically debit merchant's wallet
