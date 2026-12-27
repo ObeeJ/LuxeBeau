@@ -56,6 +56,8 @@ type Order struct {
 	City           string      `gorm:"type:varchar(100);not null" json:"city"`
 	State          string      `gorm:"type:varchar(100);not null" json:"state"`
 	Phone          string      `gorm:"type:varchar(20);not null" json:"phone"`
+	// StockReturnedAt is set when an order nobody paid for gave its goods back.
+	StockReturnedAt *time.Time `gorm:"index" json:"-"`
 	CreatedAt      time.Time   `json:"created_at"`
 	UpdatedAt      time.Time   `json:"updated_at"`
 	// Holds are the escrows holding this order's money, one per seller. They

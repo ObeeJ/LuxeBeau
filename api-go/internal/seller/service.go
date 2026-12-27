@@ -2,6 +2,9 @@ package seller
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"regexp"
@@ -32,6 +35,27 @@ func (s *Service) ListProducts(ctx context.Context, sellerID string) ([]domain.P
 	return s.repo.ListProducts(ctx, sellerID)
 }
 
+// ErrProductNotFound also covers another seller's product.
+var ErrProductNotFound = errors.New("product not found")
+
+// freeSlug gives each product its own web address. Two products with the same
+// name would otherwise share one, and shoppers could only ever open the first.
+func (s *Service) freeSlug(ctx context.Context, name string) (string, error) {
+	base := slugify(name)
+	if base != "" {
+		taken, err := s.repo.SlugTaken(ctx, base)
+		if err != nil || !taken {
+			return base, err
+		}
+		base += "-"
+	}
+	b := make([]byte, 4)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return base + hex.EncodeToString(b), nil
+}
+
 // CreateProduct stamps the owning seller and a slug, then persists the product.
 func (s *Service) CreateProduct(ctx context.Context, sellerID string, p *domain.Product) (*domain.Product, error) {
 	if p.Name == "" || p.Brand == "" || p.Price <= 0 {
@@ -39,9 +63,11 @@ func (s *Service) CreateProduct(ctx context.Context, sellerID string, p *domain.
 	}
 	p.ID = 0
 	p.SellerID = sellerID
-	if p.Slug == "" {
-		p.Slug = slugify(p.Name)
+	slug, err := s.freeSlug(ctx, p.Name)
+	if err != nil {
+		return nil, err
 	}
+	p.Slug = slug
 	if err := s.repo.CreateProduct(ctx, p); err != nil {
 		return nil, err
 	}
@@ -55,7 +81,7 @@ func (s *Service) UpdateProduct(ctx context.Context, sellerID string, id uint, i
 		return nil, err
 	}
 	if existing == nil || existing.SellerID != sellerID {
-		return nil, fmt.Errorf("product not found")
+		return nil, ErrProductNotFound
 	}
 	existing.Name = in.Name
 	existing.Brand = in.Brand
@@ -85,7 +111,7 @@ func (s *Service) DeleteProduct(ctx context.Context, sellerID string, id uint) e
 		return err
 	}
 	if existing == nil || existing.SellerID != sellerID {
-		return fmt.Errorf("product not found")
+		return ErrProductNotFound
 	}
 	return s.repo.DeleteProduct(ctx, id)
 }

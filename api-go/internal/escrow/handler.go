@@ -27,13 +27,12 @@ func actor(c *gin.Context) (id, role string) {
 }
 
 type createRequest struct {
-	Title        string `json:"title" binding:"required"`
-	Amount       int64  `json:"amount" binding:"required,min=1"` // kobo
-	BuyerPhone   string `json:"buyer_phone"`
-	BuyerName    string `json:"buyer_name"`
-	DeliveryCity string `json:"delivery_city"`
-	Note         string `json:"note"`
-	Rail         string `json:"rail"`
+	Title        string `json:"title" binding:"required,max=200"`
+	Amount       int64  `json:"amount" binding:"required,min=1,max=10000000000"` // kobo
+	BuyerPhone   string `json:"buyer_phone" binding:"required,max=20"`
+	BuyerName    string `json:"buyer_name" binding:"max=120"`
+	DeliveryCity string `json:"delivery_city" binding:"max=80"`
+	Note         string `json:"note" binding:"max=2000"`
 }
 
 // Create makes an escrow link: the signed-in seller/artisan is the payee, the
@@ -41,23 +40,25 @@ type createRequest struct {
 func (h *Handler) Create(c *gin.Context) {
 	var req createRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.BadRequest(c, "Invalid escrow: "+err.Error())
+		response.BadRequest(c, "Enter what you are selling, the amount and the buyer's phone number.")
 		return
 	}
 	uid, _ := actor(c)
 	e, err := h.service.Create(c.Request.Context(), CreateInput{
-		Kind:         domain.EscrowKindLink,
-		BuyerPhone:   req.BuyerPhone,
-		BuyerName:    req.BuyerName,
-		PayeeID:      uid,
-		Title:        req.Title,
-		Amount:       req.Amount,
-		Rail:         req.Rail,
+		Kind:       domain.EscrowKindLink,
+		BuyerPhone: req.BuyerPhone,
+		BuyerName:  req.BuyerName,
+		PayeeID:    uid,
+		Title:      req.Title,
+		Amount:     req.Amount,
+		// The rail decides whether funding takes real money, so it is never the
+		// caller's choice.
+		Rail:         domain.RailWallet,
 		DeliveryCity: req.DeliveryCity,
 		Note:         req.Note,
 	})
 	if err != nil {
-		response.BadRequest(c, err.Error())
+		response.InternalError(c, "We couldn't create this link. Please try again.")
 		return
 	}
 	response.Created(c, gin.H{"escrow": e})

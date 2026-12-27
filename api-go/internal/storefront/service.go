@@ -37,9 +37,19 @@ type SaveStorefrontRequest struct {
 	Live         bool    `json:"live"`
 }
 
+// PublicOwner is all a shop's visitors may know about its owner. Never email,
+// phone or registration details: anyone can load this page.
+type PublicOwner struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Role         string `json:"role"`
+	Verified     bool   `json:"verified"`
+	Jurisdiction string `json:"jurisdiction"`
+}
+
 type PublicStorefrontResponse struct {
 	Storefront      *domain.Storefront `json:"storefront"`
-	Owner           domain.User        `json:"owner"`
+	Owner           PublicOwner        `json:"owner"`
 	Products        []domain.Product   `json:"products,omitempty"`
 	Artisan         *domain.Artisan    `json:"artisan,omitempty"`
 	RedirectHandle  string             `json:"redirect_handle,omitempty"`
@@ -234,13 +244,13 @@ func (s *Service) GetPublicStorefront(ctx context.Context, handle string, caller
 
 	// Fetch owner user record (sanitized)
 	var owner domain.User
-	if err := s.db.WithContext(ctx).Select("id, name, email, role, verified, kyc_status, jurisdiction").Where("id = ?", sf.OwnerID).First(&owner).Error; err != nil {
+	if err := s.db.WithContext(ctx).Select("id, name, role, verified, jurisdiction").Where("id = ?", sf.OwnerID).First(&owner).Error; err != nil {
 		return nil, err
 	}
 
 	resp := &PublicStorefrontResponse{
 		Storefront: sf,
-		Owner:      owner,
+		Owner:      PublicOwner{ID: owner.ID, Name: owner.Name, Role: owner.Role, Verified: owner.Verified, Jurisdiction: owner.Jurisdiction},
 		IsOwner:    isOwner,
 	}
 

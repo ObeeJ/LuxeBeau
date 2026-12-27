@@ -18,7 +18,7 @@ func newTestService(t *testing.T) (*Service, *gorm.DB) {
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
-	if err := db.AutoMigrate(&domain.User{}, &domain.Artisan{}); err != nil {
+	if err := db.AutoMigrate(&domain.User{}, &domain.Artisan{}, &domain.Wallet{}, &domain.Order{}, &domain.OrderItem{}, &domain.Product{}, &domain.Escrow{}, &domain.Withdrawal{}, &domain.Booking{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	// Start from a clean slate (shared-cache memory db persists across opens).

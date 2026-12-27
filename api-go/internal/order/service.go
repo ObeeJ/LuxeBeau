@@ -306,6 +306,9 @@ func (s *orderService) ConfirmPayment(ctx context.Context, n domain.PaymentNotic
 		if res.RowsAffected == 0 {
 			return nil // already paid: duplicate notice
 		}
+		if err := s.retakeStock(tx, order.ID); err != nil {
+			return err
+		}
 		if _, err := escrow.HoldOrder(tx, &order); err != nil {
 			return err
 		}
@@ -323,6 +326,11 @@ func (s *orderService) VerifyPayment(ctx context.Context, orderID string, refere
 	if reference == "" {
 		reference = orderID
 	}
+	// Checkout always pays with the order's own id as the reference. Accepting any
+	// other one would let a single payment settle a second order of the same price.
+	if reference != orderID {
+		return nil, errors.New("payment reference does not belong to this order")
+	}
 	order, err := s.GetOrderDetails(ctx, orderID)
 	if err != nil || order == nil {
 		return nil, fmt.Errorf("order not found: %s", orderID)
@@ -338,7 +346,13 @@ func (s *orderService) VerifyPayment(ctx context.Context, orderID string, refere
 		return nil, errors.New("payment gateway not configured")
 	}
 
-	reqURL := "https://api.paystack.co/transaction/verify/" + url.PathEscape(reference)
+	// PAYSTACK_API_URL points at a fake Paystack in end-to-end tests, as it does
+	// for withdrawals; empty means the real one.
+	base := strings.TrimRight(os.Getenv("PAYSTACK_API_URL"), "/")
+	if base == "" {
+		base = "https://api.paystack.co"
+	}
+	reqURL := base + "/transaction/verify/" + url.PathEscape(reference)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("paystack verify request: %w", err)
@@ -373,6 +387,10 @@ func (s *orderService) VerifyPayment(ctx context.Context, orderID string, refere
 
 	if !pResp.Status || pResp.Data.Status != "success" {
 		return nil, fmt.Errorf("payment not successful (status: %s)", pResp.Data.Status)
+	}
+
+	if pResp.Data.Reference != order.ID {
+		return nil, errors.New("payment reference does not belong to this order")
 	}
 
 	if pResp.Data.Amount != order.Total {

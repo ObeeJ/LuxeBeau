@@ -2,11 +2,13 @@ package admin
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
 
+	"luxebeau/internal/domain"
 	"luxebeau/internal/mail"
 	"luxebeau/internal/response"
 )
@@ -65,7 +67,7 @@ func (h *Handler) GetUser(c *gin.Context) {
 }
 
 type updateUserRequest struct {
-	Role         *string `json:"role"`
+	Role         *string `json:"role" binding:"omitempty,oneof=buyer seller artisan"`
 	Status       *string `json:"status" binding:"omitempty,oneof=active suspended"`
 	Jurisdiction *string `json:"jurisdiction"`
 	Verified     *bool   `json:"verified"`
@@ -116,8 +118,20 @@ func (h *Handler) VerifyUser(c *gin.Context) {
 
 func (h *Handler) DeleteUser(c *gin.Context) {
 	actorID, _ := c.Get("userID")
-	if err := h.service.DeleteUser(c.Request.Context(), actorID.(string), c.Param("id")); err != nil {
-		response.Conflict(c, err.Error())
+	err := h.service.DeleteUser(c.Request.Context(), actorID.(string), c.Param("id"))
+	switch {
+	case errors.Is(err, ErrUserHasHistory):
+		response.Conflict(c, "This account has money, orders or bookings, so it can't be deleted. Suspend it instead.")
+		return
+	case errors.Is(err, ErrNotAllowed):
+		response.Conflict(c, "Administrator accounts can't be deleted here.")
+		return
+	case errors.Is(err, ErrUserNotFound):
+		response.NotFound(c, "User not found")
+		return
+	case err != nil:
+		h.logger.Error("delete user failed", slog.Any("error", err))
+		response.InternalError(c, "We couldn't delete this account. Please try again.")
 		return
 	}
 	response.OK(c, gin.H{"message": "User removed"})
@@ -156,7 +170,12 @@ func (h *Handler) DeleteProduct(c *gin.Context) {
 		response.BadRequest(c, "Invalid product ID")
 		return
 	}
-	if err := h.service.DeleteProduct(c.Request.Context(), uint(id)); err != nil {
+	err = h.service.DeleteProduct(c.Request.Context(), uint(id))
+	if errors.Is(err, domain.ErrProductHasOrders) {
+		response.Conflict(c, "Customers have ordered this product, so it can't be deleted. Suspend the seller to take it off sale.")
+		return
+	}
+	if err != nil {
 		response.InternalError(c, "Failed to delete product")
 		return
 	}

@@ -272,6 +272,7 @@ func main() {
 		logger.Error("invalid TRUSTED_PROXIES", slog.Any("error", err))
 		os.Exit(1)
 	}
+	r.Use(middleware.RequestID())
 	r.Use(middleware.Logger(logger))
 	r.Use(middleware.Recovery(logger))
 	r.Use(middleware.CORS(splitList(envOrDefault("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"))))
@@ -536,6 +537,7 @@ func main() {
 	bookingJobs := booking.NewMaintenance(db, mailer, logger)
 	go jobs.Run(ctx, 5*time.Minute, logger,
 		jobs.Task{Name: "escrow auto-release", Run: escrowService.SweepAutoReleases},
+		jobs.Task{Name: "return unpaid stock", Run: order.NewStockKeeper(db, logger).ReturnUnpaid},
 		jobs.Task{Name: "expire unanswered bookings", Run: bookingJobs.ExpireStale},
 		jobs.Task{Name: "booking reminders", Run: bookingJobs.SendReminders},
 		jobs.Task{Name: "influencer payouts", Run: influencerService.PayOutEarned},

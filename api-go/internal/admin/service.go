@@ -39,6 +39,10 @@ func (s *Service) UpdateUser(ctx context.Context, actorID, id string, u UserUpda
 	if u.Role != nil && *u.Role == "admin" {
 		return nil, fmt.Errorf("cannot grant admin role through this surface")
 	}
+	// An admin who demotes or suspends themselves could leave nobody in charge.
+	if target.Role == "admin" && id == actorID && (u.Role != nil || u.Status != nil) {
+		return nil, fmt.Errorf("you cannot change your own role or status")
+	}
 	if target.Role == "admin" && id != actorID {
 		return nil, fmt.Errorf("cannot modify another administrator")
 	}
@@ -91,17 +95,17 @@ func (s *Service) VerifyUser(ctx context.Context, id, cacNumber string) (*domain
 
 func (s *Service) DeleteUser(ctx context.Context, actorID, id string) error {
 	if id == actorID {
-		return fmt.Errorf("you cannot delete your own account")
+		return ErrNotAllowed
 	}
 	target, err := s.repo.GetUser(ctx, id)
 	if err != nil {
 		return err
 	}
 	if target == nil {
-		return fmt.Errorf("user not found")
+		return ErrUserNotFound
 	}
 	if target.Role == "admin" {
-		return fmt.Errorf("cannot delete another administrator")
+		return ErrNotAllowed
 	}
 	return s.repo.DeleteUser(ctx, id)
 }

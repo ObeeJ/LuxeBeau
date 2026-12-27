@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -48,7 +49,15 @@ var (
 	ErrAdNotPayable        = errors.New("this ad can no longer be paid for")
 	ErrAdNotPaid           = errors.New("this ad has not been paid for")
 	ErrInvalidStatus       = errors.New("invalid status")
+	ErrBadAdLink           = errors.New("ads can only link to pages on LuxeBeau and use a secure image")
+	ErrAdTooLong           = errors.New("shorten the ad's title or text and try again")
 )
+
+// sitePath reports whether s is a page on this site ("/shop/x"), not another
+// host ("//evil.example", "/\\evil.example") or a script.
+func sitePath(s string) bool {
+	return strings.HasPrefix(s, "/") && !strings.HasPrefix(s, "//") && !strings.ContainsAny(s, "\\\r\n\t")
+}
 
 // creditPlatform adds money to the platform wallet and fails if the wallet row
 // does not exist, so a merchant is never charged for money that goes nowhere.
@@ -131,6 +140,16 @@ func (s *Service) CreatePromotion(ctx context.Context, merchantID string, input 
 		case domain.PromotionTypeArtisan:
 			linkURL = fmt.Sprintf("/services/%s", strings.TrimPrefix(input.TargetID, "/services/"))
 		}
+	}
+
+	image := strings.TrimSpace(input.ImageURL)
+	if !sitePath(linkURL) || !(sitePath(image) || strings.HasPrefix(image, "https://")) {
+		return nil, ErrBadAdLink
+	}
+	if utf8.RuneCountInString(input.Title) > 150 || utf8.RuneCountInString(input.Tagline) > 255 ||
+		utf8.RuneCountInString(badge) > 50 || utf8.RuneCountInString(input.Description) > 2000 ||
+		len(linkURL) > 255 || len(image) > 500 || len(input.TargetID) > 100 {
+		return nil, ErrAdTooLong
 	}
 
 	ad := &domain.FeaturedAd{

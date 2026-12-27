@@ -21,6 +21,7 @@ type Repository interface {
 	CreateProduct(ctx context.Context, p *domain.Product) error
 	UpdateProduct(ctx context.Context, p *domain.Product) error
 	DeleteProduct(ctx context.Context, id uint) error
+	SlugTaken(ctx context.Context, slug string) (bool, error)
 	ListSales(ctx context.Context, sellerID string) ([]domain.Order, error)
 	Fulfil(ctx context.Context, sellerID, orderID, stage, note string, at time.Time) (*Fulfilment, error)
 	ListDeliveryZones(ctx context.Context, sellerID string) ([]domain.DeliveryZone, error)
@@ -63,7 +64,13 @@ func (r *gormRepository) UpdateProduct(ctx context.Context, p *domain.Product) e
 }
 
 func (r *gormRepository) DeleteProduct(ctx context.Context, id uint) error {
-	return r.db.WithContext(ctx).Delete(&domain.Product{}, id).Error
+	return domain.DeleteProduct(ctx, r.db, id)
+}
+
+func (r *gormRepository) SlugTaken(ctx context.Context, slug string) (bool, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Model(&domain.Product{}).Where("slug = ?", slug).Count(&n).Error
+	return n > 0, err
 }
 
 // ListSales returns orders that include at least one of the seller's
@@ -175,6 +182,16 @@ func (r *gormRepository) Fulfil(ctx context.Context, sellerID, orderID, stage, n
 		}
 		if order.PaymentStatus != "paid" {
 			return ErrNotPaid
+		}
+		// The buyer already has this seller's part of the money back.
+		var refunded int64
+		if err := tx.Model(&domain.Escrow{}).
+			Where("kind = ? AND reference = ? AND payee_id = ? AND state = ?", domain.EscrowKindOrder, orderID, sellerID, domain.EscrowRefunded).
+			Count(&refunded).Error; err != nil {
+			return err
+		}
+		if refunded > 0 {
+			return ErrOrderClosed
 		}
 		for _, it := range mine {
 			if domain.FulfillmentRank(it.FulfillmentStatus) > rank {

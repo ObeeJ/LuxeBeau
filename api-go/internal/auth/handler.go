@@ -166,11 +166,9 @@ func (h *AuthHandler) ResendCode(c *gin.Context) {
 		return
 	}
 	err := h.service.ResendVerification(c.Request.Context(), req.Email)
-	if errors.Is(err, ErrTooManyCodes) {
-		response.Fail(c, http.StatusTooManyRequests, "TOO_MANY_REQUESTS", "Please wait a minute before requesting another code.")
-		return
-	}
-	if err != nil && !errors.Is(err, ErrInvalidInput) {
+	// "Too many codes" only happens for real accounts, so saying it would reveal
+	// who has one. The answer is always the same.
+	if err != nil && !errors.Is(err, ErrInvalidInput) && !errors.Is(err, ErrTooManyCodes) {
 		h.logger.Warn("resend code failed", slog.Any("error", err))
 	}
 	response.Success(c, http.StatusAccepted, gin.H{"message": "If that email needs verifying, a new code is on its way."})
@@ -193,11 +191,9 @@ func (h *AuthHandler) ForgotPassword(c *gin.Context) {
 		return
 	}
 	err := h.service.ForgotPassword(c.Request.Context(), req.Email)
-	if errors.Is(err, ErrTooManyCodes) {
-		response.Fail(c, http.StatusTooManyRequests, "TOO_MANY_REQUESTS", "Please wait a minute before requesting another code.")
-		return
-	}
-	if err != nil && !errors.Is(err, ErrInvalidInput) {
+	// "Too many codes" only happens for real accounts, so saying it would reveal
+	// who has one. The answer is always the same.
+	if err != nil && !errors.Is(err, ErrInvalidInput) && !errors.Is(err, ErrTooManyCodes) {
 		h.logger.Warn("forgot password failed", slog.Any("error", err))
 	}
 	response.Success(c, http.StatusOK, gin.H{"message": "If that email has an account, a password recovery code is on its way."})

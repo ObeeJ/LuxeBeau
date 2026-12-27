@@ -214,6 +214,9 @@ func (s *Service) Refund(ctx context.Context, id, actorID string, admin bool) (*
 			if err := returnDeliveryFee(tx, e); err != nil {
 				return err
 			}
+			if err := restockUnshipped(tx, e); err != nil {
+				return err
+			}
 		}
 		refunded = e
 		return nil

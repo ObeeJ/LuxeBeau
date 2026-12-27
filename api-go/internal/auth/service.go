@@ -278,10 +278,7 @@ func (s *Service) requireSecondFactor(ctx context.Context, user *domain.User) er
 		return fmt.Errorf("issue login code: %w", err)
 	}
 	if err := s.codes.SendLoginCode(ctx, user.Email, user.Name, code); err != nil {
-		s.logger.Warn("admin 2FA email send failed; code still issued",
-			slog.String("email", user.Email),
-			slog.Any("error", err),
-			slog.String("dev_code", code))
+		s.logger.Error("admin sign-in code email failed", slog.String("user_id", user.ID), slog.Any("error", err))
 	}
 	return ErrSecondFactorRequired
 }
@@ -346,6 +343,12 @@ func (s *Service) GoogleSignIn(ctx context.Context, credential string) (*domain.
 	if err == nil {
 		// Google has verified ownership of this address, so linking is safe.
 		updates := map[string]any{"google_sub": sub, "email_verified": true}
+		if !existing.EmailVerified {
+			// Whoever set this password never proved they own the address, so it
+			// must not keep working once the real owner arrives.
+			updates["password_hash"] = ""
+			existing.PasswordHash = ""
+		}
 		if err := s.db.WithContext(ctx).Model(existing).Updates(updates).Error; err != nil {
 			return nil, fmt.Errorf("link google account: %w", err)
 		}
@@ -460,8 +463,13 @@ func (s *Service) ResetPassword(ctx context.Context, email, code, newPassword st
 	user.PasswordHash = string(hash)
 	user.FailedLogins = 0
 	user.LockedUntil = nil
+	user.EmailVerified = true // the code arrived at this address
 	if err := s.repo.Update(ctx, user); err != nil {
 		return nil, err
+	}
+	// Anyone signed in with the old password is signed out.
+	if err := s.tokens.RevokeUser(ctx, user.ID); err != nil {
+		return nil, fmt.Errorf("end other sessions: %w", err)
 	}
 	return user, nil
 }

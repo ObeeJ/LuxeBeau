@@ -54,9 +54,9 @@ type OrderHold struct {
 type Escrow struct {
 	ID                string     `gorm:"type:varchar(40);primaryKey" json:"id"` // ESC-XXXXXX
 	Kind              string     `gorm:"type:varchar(20);not null" json:"kind"`
-	Reference         string     `gorm:"type:varchar(60);index" json:"reference"` // order/booking id, blank for links
-	BuyerID           string     `gorm:"type:uuid;index" json:"buyer_id"`         // empty for off-platform link buyers
-	BuyerPhone        string     `gorm:"type:varchar(20)" json:"buyer_phone"`     // for WhatsApp/off-platform
+	Reference         string     `gorm:"type:varchar(60);index" json:"reference"`      // order/booking id, blank for links
+	BuyerID           string     `gorm:"type:uuid;index;default:null" json:"buyer_id"` // empty for off-platform link buyers
+	BuyerPhone        string     `gorm:"type:varchar(20)" json:"buyer_phone"`          // for WhatsApp/off-platform
 	BuyerName         string     `gorm:"type:varchar(120)" json:"buyer_name"`
 	PayeeID           string     `gorm:"type:uuid;index" json:"payee_id"` // seller/artisan to be paid
 	Title             string     `gorm:"type:varchar(200)" json:"title"`

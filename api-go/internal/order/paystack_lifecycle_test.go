@@ -58,7 +58,7 @@ func TestPaystackEndToEndLifecycleAndInvariants(t *testing.T) {
 	}
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError}))
-	paystackSecret := "sk_test_e99eb614f281d0953422461442593ffc90b370fa"
+	paystackSecret := "sk_test_made_up_for_unit_tests"
 	_ = os.Setenv("PAYSTACK_SECRET_KEY", paystackSecret)
 
 	userRepo := &mockUserRepo{db: db}

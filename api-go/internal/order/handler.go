@@ -421,7 +421,7 @@ func (h *OrderHandler) VerifyPayment(c *gin.Context) {
 	updated, err := h.service.VerifyPayment(c.Request.Context(), orderID, reference)
 	if err != nil {
 		h.logger.Warn("order payment verification failed", slog.String("order", orderID), slog.Any("error", err))
-		response.BadRequest(c, err.Error())
+		response.BadRequest(c, "We couldn't confirm this payment yet. If you were charged, your order will update by itself within a few minutes.")
 		return
 	}
 

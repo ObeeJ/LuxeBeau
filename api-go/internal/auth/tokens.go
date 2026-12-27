@@ -168,6 +168,13 @@ func (t *TokenIssuer) Revoke(ctx context.Context, refresh string) {
 	t.RevokeFamily(ctx, row.FamilyID)
 }
 
+// RevokeUser ends every session a user has.
+func (t *TokenIssuer) RevokeUser(ctx context.Context, userID string) error {
+	return t.db.WithContext(ctx).Model(&domain.RefreshToken{}).
+		Where("user_id = ? AND revoked_at IS NULL", userID).
+		Update("revoked_at", t.now()).Error
+}
+
 func (t *TokenIssuer) RevokeFamily(ctx context.Context, familyID string) {
 	t.db.WithContext(ctx).Model(&domain.RefreshToken{}).
 		Where("family_id = ? AND revoked_at IS NULL", familyID).

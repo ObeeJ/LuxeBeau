@@ -127,8 +127,47 @@ func (r *gormRepository) UpdateUser(ctx context.Context, id string, u UserUpdate
 }
 
 func (r *gormRepository) DeleteUser(ctx context.Context, id string) error {
-	return r.db.WithContext(ctx).Delete(&domain.User{}, "id = ?", id).Error
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Money and history must keep pointing at a real person.
+		for _, q := range []*gorm.DB{
+			tx.Model(&domain.Wallet{}).Where("user_id = ? AND balance <> 0", id),
+			tx.Model(&domain.Order{}).Where("buyer_id = ?", id),
+			tx.Model(&domain.Escrow{}).Where("buyer_id = ? OR payee_id = ?", id, id),
+			tx.Model(&domain.Withdrawal{}).Where("user_id = ?", id),
+			tx.Model(&domain.Booking{}).Where("buyer_id = ? OR artisan_id IN (?)", id,
+				tx.Model(&domain.Artisan{}).Select("id").Where("user_id = ?", id)),
+			tx.Model(&domain.OrderItem{}).Where("product_id IN (?)",
+				tx.Model(&domain.Product{}).Select("id").Where("seller_id = ?", id)),
+		} {
+			var n int64
+			if err := q.Count(&n).Error; err != nil {
+				return err
+			}
+			if n > 0 {
+				return ErrUserHasHistory
+			}
+		}
+		if err := tx.Delete(&domain.Product{}, "seller_id = ?", id).Error; err != nil {
+			return err
+		}
+		if err := tx.Delete(&domain.Artisan{}, "user_id = ?", id).Error; err != nil {
+			return err
+		}
+		if err := tx.Delete(&domain.Wallet{}, "user_id = ?", id).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&domain.User{}, "id = ?", id).Error
+	})
 }
+
+// ErrUserHasHistory stops an account with money, orders or bookings being
+// deleted; it can be suspended instead.
+var ErrUserHasHistory = errors.New("user has money, orders or bookings")
+
+var (
+	ErrUserNotFound = errors.New("user not found")
+	ErrNotAllowed   = errors.New("administrators cannot be deleted")
+)
 
 func (r *gormRepository) GetArtisanByUserID(ctx context.Context, userID string) (*domain.Artisan, error) {
 	var a domain.Artisan
@@ -157,7 +196,7 @@ func (r *gormRepository) ListProducts(ctx context.Context, jurisdiction string) 
 }
 
 func (r *gormRepository) DeleteProduct(ctx context.Context, id uint) error {
-	return r.db.WithContext(ctx).Delete(&domain.Product{}, id).Error
+	return domain.DeleteProduct(ctx, r.db, id)
 }
 
 func (r *gormRepository) ListOrders(ctx context.Context) ([]domain.Order, error) {
