@@ -7,12 +7,15 @@ export * from "./.open-next/worker.js";
 
 export default {
   async fetch(request, env, ctx) {
+    // Set before anything else, on every request: the app can also pass calls on
+    // to the API, so a visitor's own value must never get past this line.
+    const headers = new Headers(request.headers);
+    headers.set("X-LuxeBeau-Visitor-IP", request.headers.get("CF-Connecting-IP") ?? "");
+    request = new Request(request, { headers });
+
     const url = new URL(request.url);
     if (!env.API_ORIGIN || !url.pathname.startsWith("/api/v1/")) return app.fetch(request, env, ctx);
 
-    const headers = new Headers(request.headers);
-    // Always overwritten, so a visitor can't choose their own.
-    headers.set("X-LuxeBeau-Visitor-IP", request.headers.get("CF-Connecting-IP") ?? "");
     try {
       return await fetch(env.API_ORIGIN + url.pathname + url.search, {
         method: request.method,
