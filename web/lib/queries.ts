@@ -1,3 +1,4 @@
+import { readReferral } from "@/lib/referral";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import {
@@ -258,7 +259,7 @@ export function useCreateEscrow() {
 }
 
 /* One hook covers fund/release/refund/dispute — they share a shape. */
-function useEscrowAction(action: "fund" | "release" | "refund" | "dispute") {
+function useEscrowAction(action: "fund" | "release" | "refund" | "dispute" | "delivered") {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
@@ -280,6 +281,7 @@ export const useFundEscrow = () => useEscrowAction("fund");
 export const useReleaseEscrow = () => useEscrowAction("release");
 export const useRefundEscrow = () => useEscrowAction("refund");
 export const useDisputeEscrow = () => useEscrowAction("dispute");
+export const useMarkDelivered = () => useEscrowAction("delivered");
 
 export function useAdminEscrows(state: string, enabled = true) {
   const qs = state && state !== "all" ? `?state=${state}` : "";
@@ -498,6 +500,7 @@ export function useCreateOrder() {
           state: payload.delivery.state,
           phone: payload.delivery.phone,
           pay_method: payload.pay_method,
+          referral_token: readReferral(),
         },
       }),
     onSuccess: () => {

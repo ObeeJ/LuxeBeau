@@ -31,7 +31,7 @@ type transferHandler interface {
 
 type OrderHandler struct {
 	service   domain.OrderService
-	fallback  paymentConfirmer
+	fallbacks []paymentConfirmer
 	transfers transferHandler
 	mailer    *mail.Mailer
 	db        *gorm.DB
@@ -46,9 +46,10 @@ func (h *OrderHandler) WithTransferHandler(t transferHandler) *OrderHandler {
 }
 
 // WithFallbackConfirmer offers a payment to another service when its
-// reference is not an order (for example, a featured-ad payment).
+// reference is not an order (for example, a featured-ad payment). It can be
+// called more than once; each service is asked in turn until one knows it.
 func (h *OrderHandler) WithFallbackConfirmer(c paymentConfirmer) *OrderHandler {
-	h.fallback = c
+	h.fallbacks = append(h.fallbacks, c)
 	return h
 }
 
@@ -112,6 +113,8 @@ type CheckoutRequest struct {
 	State     string `json:"state" binding:"required,max=100"`
 	Phone     string `json:"phone" binding:"required,max=20"`
 	PayMethod string `json:"pay_method" binding:"required,oneof=card transfer ussd wallet monnify flutterwave crypto"`
+	// ReferralToken is the visitor's influencer-link token, if they have one.
+	ReferralToken string `json:"referral_token" binding:"omitempty,max=64"`
 }
 
 func (h *OrderHandler) CreateOrder(c *gin.Context) {
@@ -161,7 +164,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		items[i].Qty = item.Qty
 	}
 
-	order, err := h.service.CreateCheckout(c.Request.Context(), buyerID, items, req.Address, req.City, req.State, req.Phone, req.PayMethod)
+	order, err := h.service.CreateCheckout(domain.WithReferral(c.Request.Context(), req.ReferralToken), buyerID, items, req.Address, req.City, req.State, req.Phone, req.PayMethod)
 	if err != nil {
 		// Map internal errors to user-safe messages — never expose stock counts
 		// or product IDs to the client.
@@ -270,9 +273,12 @@ func nairaToKobo(n float64) int64 { return int64(math.Round(n * 100)) }
 
 func (h *OrderHandler) applyPayment(c *gin.Context, n domain.PaymentNotice) {
 	outcome, err := h.service.ConfirmPayment(c.Request.Context(), n)
-	// Ads are only ever paid through Paystack.
-	if err == nil && outcome == domain.PaymentUnknownOrder && h.fallback != nil && n.Provider == "paystack" {
-		outcome, err = h.fallback.ConfirmPayment(c.Request.Context(), n)
+	// Ads and trust links are only ever paid through Paystack.
+	for _, f := range h.fallbacks {
+		if err != nil || outcome != domain.PaymentUnknownOrder || n.Provider != "paystack" {
+			break
+		}
+		outcome, err = f.ConfirmPayment(c.Request.Context(), n)
 	}
 	if err != nil {
 		h.logger.Error("payment webhook failed", slog.String("provider", n.Provider), slog.Any("error", err))

@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { artisanPhoto, categoryPhoto } from "@/lib/photos";
 
-/* Base URL for the Go (Gin) API. Override with NEXT_PUBLIC_API_URL in production. */
+/* Base URL for the Go (Gin) API. Override with NEXT_PUBLIC_API_URL in production.
+   The session cookie only works when the site and the API share a domain. While
+   they don't, set this to "/api/v1" and API_ORIGIN to the API's address:
+   next.config.ts then passes the calls on from the site's own domain. */
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/api/v1";
 
@@ -720,6 +723,8 @@ export const escrowSchema = z.object({
   delivery_city: z.string().nullish(),
   service_type: z.string().nullish(),
   dispute_reason: z.string().nullish(),
+  processing_fee: z.number().nullish().transform(v => v ?? 0),
+  release_eligible_at: z.string().nullish(),
   created_at: z.string().nullish(),
 });
 export type ApiEscrow = z.infer<typeof escrowSchema>;
@@ -729,6 +734,19 @@ export const myEscrowsResponseSchema = z.object({
   selling: z.array(escrowSchema).nullish(),
 });
 export const escrowResponseSchema = z.object({ escrow: escrowSchema });
+
+/* A trust link as anyone holding it may see it. */
+const trustLinkSchema = z.object({
+  id: z.string(), title: z.string(), amount: z.number(), processing_fee: z.number(),
+  delivery_city: z.string(), state: z.string(), seller: z.string(), payable: z.boolean(),
+});
+export const fetchTrustLink = (id: string) =>
+  apiFetch(`/trust-links/${encodeURIComponent(id)}`, z.object({ link: trustLinkSchema })).then(r => r.link);
+export const claimTrustLink = (id: string) =>
+  apiFetch(`/escrows/${encodeURIComponent(id)}/claim`, escrowResponseSchema, { method: "POST" }).then(r => r.escrow);
+export const verifyTrustLink = (id: string, reference: string) =>
+  apiFetch(`/escrows/${encodeURIComponent(id)}/verify`, escrowResponseSchema, { method: "POST", body: { reference } }).then(r => r.escrow);
+
 export const adminEscrowsResponseSchema = z.object({ escrows: z.array(escrowSchema).nullish() });
 
 export interface Escrow {
@@ -745,6 +763,8 @@ export interface Escrow {
   deliveryCity: string;
   serviceType: string;
   disputeReason: string;
+  /** Set once the seller marks it delivered; the money is released then. */
+  releaseAt: string;
   date: string;
 }
 
@@ -763,6 +783,7 @@ export function toEscrow(e: ApiEscrow): Escrow {
     deliveryCity: e.delivery_city ?? "",
     serviceType: e.service_type ?? "",
     disputeReason: e.dispute_reason ?? "",
+    releaseAt: e.release_eligible_at ?? "",
     date: (e.created_at ?? "").slice(0, 10),
   };
 }

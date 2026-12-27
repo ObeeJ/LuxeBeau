@@ -7,6 +7,7 @@ import (
 	"gorm.io/gorm"
 
 	"luxebeau/internal/domain"
+	"luxebeau/internal/influencer"
 )
 
 // GatewayAccount is the ledger account for money that came from a payment
@@ -124,6 +125,11 @@ func HoldOrder(tx *gorm.DB, o *domain.Order) ([]domain.Escrow, error) {
 			return nil, err
 		}
 		if err := writeLedger(tx, e.ID, "fund", from, "escrow", e.Amount, "order paid, held until delivery"); err != nil {
+			return nil, err
+		}
+		// If an influencer's link brought this buyer, note what they will earn
+		// from this seller's goods (never from the delivery fee).
+		if err := influencer.CreateCommission(tx, o, e.ID, s.SellerID, s.Total, feeBps); err != nil {
 			return nil, err
 		}
 		held = append(held, e)

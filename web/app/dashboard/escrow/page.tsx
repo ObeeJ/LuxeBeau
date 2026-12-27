@@ -11,13 +11,14 @@ import {
   useCreateEscrow,
   useDisputeEscrow,
   useFundEscrow,
+  useMarkDelivered,
   useMyEscrows,
+  useRefundEscrow,
   useReleaseEscrow,
   type CreateEscrowInput,
 } from "@/lib/queries";
 import { type Escrow } from "@/lib/api";
 import { formatNaira } from "@/lib/format";
-import { FEATURES } from "@/lib/features";
 import { useToast } from "@/components/ui/slide-in-notifications";
 import { useAuthModal } from "@/components/auth/auth-dialog";
 import { getFriendlyErrorMessage } from "@/lib/errors";
@@ -43,6 +44,8 @@ export default function EscrowCenter() {
   const fund = useFundEscrow();
   const release = useReleaseEscrow();
   const dispute = useDisputeEscrow();
+  const delivered = useMarkDelivered();
+  const refund = useRefundEscrow();
 
   const [showForm, setShowForm] = useState(false);
   const canSell = user?.role === "seller" || user?.role === "artisan" || user?.role === "admin";
@@ -75,7 +78,7 @@ export default function EscrowCenter() {
       <PageHeader
         title="Trust"
         subtitle="Funds are held and only released when the buyer confirms delivery."
-        action={canSell && FEATURES.trustLinks && <Button onClick={() => setShowForm(true)}><Plus aria-hidden /> New trust link</Button>}
+        action={canSell && <Button onClick={() => setShowForm(true)}><Plus aria-hidden /> New trust link</Button>}
       />
 
       {escrows.isLoading ? (
@@ -137,6 +140,17 @@ export default function EscrowCenter() {
                       meta={escrowMeta(e, "seller")}
                       amount={formatNaira(e.amountNGN)}
                       status={<StatusPill status={e.state} />}
+                      actions={e.kind !== "link" ? undefined : e.state === "pending" ? (
+                        <ShareLink escrow={e} />
+                      ) : e.state === "funded" ? (
+                        <>
+                          {!e.releaseAt && <Button size="sm" disabled={delivered.isPending} onClick={() => act(delivered, e.id, "Marked delivered. The buyer has 7 days to confirm.")}>Mark delivered</Button>}
+                          <Button size="sm" variant="outline" disabled={refund.isPending}
+                            onClick={() => { if (window.confirm("Refund this buyer? The full price goes back to their LuxeBeau wallet.")) act(refund, e.id, "The buyer has been refunded."); }}>
+                            Refund
+                          </Button>
+                        </>
+                      ) : undefined}
                     />
                   ))}
                 </RecordList>
@@ -146,19 +160,39 @@ export default function EscrowCenter() {
         </div>
       )}
 
-      {FEATURES.trustLinks && showForm && (
+      {showForm && (
         <EscrowLinkForm
           pending={createEscrow.isPending}
           onClose={() => setShowForm(false)}
           onSubmit={input =>
             createEscrow.mutate(input, {
-              onSuccess: () => { toast("Trust link created.", "success"); setShowForm(false); },
+              onSuccess: () => { toast("Trust link created. Copy it from Receiving and send it to your buyer.", "success"); setShowForm(false); },
               onError: e => toast(getFriendlyErrorMessage(e, "We couldn't create your trust link. Please try again."), "error"),
             })
           }
         />
       )}
     </div>
+  );
+}
+
+/* Copy a trust link, or send it straight to the buyer on WhatsApp. */
+function ShareLink({ escrow }: { escrow: Escrow }) {
+  const { toast } = useToast();
+  const url = () => `${window.location.origin}/pay/${escrow.id}`;
+  const copy = () => navigator.clipboard.writeText(url())
+    .then(() => toast("Link copied.", "success"))
+    .catch(() => window.prompt("Copy this link:", url()));
+  const whatsapp = () => {
+    const to = escrow.buyerPhone.replace(/\D/g, "").replace(/^0/, "234");
+    const text = `Pay for "${escrow.title}" safely on LuxeBeau. Your money is held until you confirm delivery: ${url()}`;
+    window.open(`https://wa.me/${to}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+  };
+  return (
+    <>
+      <Button size="sm" onClick={copy}>Copy link</Button>
+      <Button size="sm" variant="outline" onClick={whatsapp}>WhatsApp</Button>
+    </>
   );
 }
 

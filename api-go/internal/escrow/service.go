@@ -13,6 +13,7 @@ import (
 	"gorm.io/gorm/clause"
 
 	"luxebeau/internal/domain"
+	"luxebeau/internal/influencer"
 )
 
 // AutoReleaseWindow is how long after funding an escrow auto-releases if the
@@ -117,7 +118,11 @@ func (s *Service) Fund(ctx context.Context, id string) (*domain.Escrow, error) {
 		eligible := now.Add(AutoReleaseWindow)
 		e.State = domain.EscrowFunded
 		e.FundedAt = &now
-		e.ReleaseEligibleAt = &eligible
+		// A trust link's goods still have to travel: its window opens when the
+		// seller marks them delivered (MarkDelivered), not when it is paid.
+		if e.Kind != domain.EscrowKindLink {
+			e.ReleaseEligibleAt = &eligible
+		}
 		if err := tx.Save(e).Error; err != nil {
 			return err
 		}
@@ -167,6 +172,19 @@ func (s *Service) Release(ctx context.Context, id, actorID string, admin bool) (
 				return err
 			}
 		}
+		// An influencer's share comes out of what the seller was just paid.
+		commission, err := influencer.EarnCommissions(tx, e.ID)
+		if err != nil {
+			return err
+		}
+		if commission > 0 {
+			if err := adjust(tx, e.PayeeID, -commission); err != nil {
+				return err
+			}
+			if err := s.ledger(tx, e, "commission", e.PayeeID, influencer.Account, commission, "influencer commission"); err != nil {
+				return err
+			}
+		}
 		s.bumpReputation(tx, e.PayeeID)
 		released = e
 		return nil
@@ -205,6 +223,9 @@ func (s *Service) Refund(ctx context.Context, id, actorID string, admin bool) (*
 			return err
 		}
 		if err := s.ledger(tx, e, "refund", "escrow", e.BuyerID, e.Amount, "refunded to buyer"); err != nil {
+			return err
+		}
+		if err := influencer.CancelCommissions(tx, e.ID); err != nil {
 			return err
 		}
 		if e.Kind == domain.EscrowKindOrder {

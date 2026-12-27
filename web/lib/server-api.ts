@@ -9,7 +9,9 @@ import {
   type Artisan,
 } from "@/lib/api";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/api/v1";
+const PUBLIC_API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/api/v1";
+// The server cannot fetch a path without a host, so it calls the API directly.
+const API = PUBLIC_API.startsWith("/") ? `${process.env.API_ORIGIN ?? "http://localhost:8080"}${PUBLIC_API}` : PUBLIC_API;
 
 // If the API is asleep or slow we give up quickly and let the browser fetch the
 // data itself (through the edge cache), rather than holding the whole page up.

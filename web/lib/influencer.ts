@@ -18,6 +18,7 @@ export const influencerPackageSchema = z.object({
   bank_code: z.string().nullish().transform(v => v ?? ""),
   account_number: z.string().nullish().transform(v => v ?? ""),
   account_name: z.string().nullish().transform(v => v ?? ""),
+  payout_issue: z.string().nullish().transform(v => v ?? ""),
   starts_at: z.string().nullish(),
   ends_at: z.string().nullish(),
   state: z.string(),
@@ -87,7 +88,7 @@ export function stateTone(state: string): "success" | "pending" | "failed" | "ne
 export function commissionTone(state: string): "success" | "pending" | "failed" {
   switch (state) {
     case "paid": return "success";
-    case "earned": return "pending";
+    case "pending": case "earned": case "paying": return "pending";
     default: return "failed";
   }
 }

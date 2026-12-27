@@ -317,6 +317,11 @@ func (s *Service) HandleWebhook(ctx context.Context, event, reference string) er
 		switch event {
 		case "transfer.success":
 			if open {
+				if w.Kind == KindInfluencer {
+					if err := settleCommissions(tx, w.ID, domain.CommissionPaid); err != nil {
+						return err
+					}
+				}
 				return tx.Model(&w).Update("state", domain.WithdrawalSucceeded).Error
 			}
 		case "transfer.failed":
@@ -336,6 +341,9 @@ func (s *Service) HandleWebhook(ctx context.Context, event, reference string) er
 // reversal to the ledger and marks the withdrawal finished. It runs inside the
 // caller's transaction.
 func (s *Service) returnMoney(tx *gorm.DB, w *domain.Withdrawal, state, reason string) error {
+	if w.Kind == KindInfluencer {
+		return s.returnCommissions(tx, w, state, reason)
+	}
 	res := tx.Model(&domain.Wallet{}).
 		Where("user_id = ?", w.UserID).
 		Update("balance", gorm.Expr("balance + ?", w.Amount))
@@ -362,7 +370,7 @@ func (s *Service) returnMoney(tx *gorm.DB, w *domain.Withdrawal, state, reason s
 func (s *Service) List(ctx context.Context, userID string) ([]domain.Withdrawal, error) {
 	var list []domain.Withdrawal
 	if err := s.db.WithContext(ctx).
-		Where("user_id = ?", userID).
+		Where("user_id = ? AND kind = ?", userID, "").
 		Order("created_at DESC").Limit(100).
 		Find(&list).Error; err != nil {
 		return nil, err

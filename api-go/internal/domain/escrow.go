@@ -68,6 +68,10 @@ type Escrow struct {
 	ServiceType       string     `gorm:"type:varchar(20)" json:"service_type"` // home/studio/both for bookings
 	Note              string     `gorm:"type:text" json:"note"`
 	DisputeReason     string     `gorm:"type:text" json:"dispute_reason"`
+	// ProcessingFee and PaymentRef are for trust links paid by card: the gateway's
+	// cut the buyer paid on top, and the payment that funded the link.
+	ProcessingFee     int64      `gorm:"type:bigint;not null;default:0" json:"processing_fee"`
+	PaymentRef        string     `gorm:"type:varchar(60)" json:"-"`
 	ReleaseEligibleAt *time.Time `json:"release_eligible_at"` // auto-release after this time
 	FundedAt          *time.Time `json:"funded_at"`
 	ResolvedAt        *time.Time `json:"resolved_at"`

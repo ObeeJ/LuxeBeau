@@ -15,7 +15,7 @@ import (
 //
 // Money enters a wallet only when an escrow is released or refunded to its
 // owner, and leaves it when the owner funds an escrow or pays an order from
-// the wallet. (The old POST /wallets/credit endpoint added money with no
+// the wallet or pays an influencer's commission. (The old POST /wallets/credit endpoint added money with no
 // record at all, which is what this audit exists to find.)
 //
 //	expected = escrow money in - escrow money out - wallet-paid orders with no escrow
@@ -62,7 +62,7 @@ LEFT JOIN (
     FROM (
         SELECT CASE WHEN to_account = 'platform' THEN '` + domain.PlatformWalletID + `' ELSE to_account END AS acct,
                amount
-        FROM ledger_entries WHERE type IN ('release', 'refund', 'fee', 'fee_refund', 'ad', 'withdrawal_reversal')
+        FROM ledger_entries WHERE type IN ('release', 'refund', 'fee', 'fee_refund', 'ad', 'withdrawal_reversal', 'overpayment')
     ) credits GROUP BY acct
 ) i ON i.acct = CAST(w.user_id AS TEXT)
 LEFT JOIN (
@@ -72,7 +72,7 @@ LEFT JOIN (
     FROM (
         SELECT CASE WHEN from_account = 'platform' THEN '` + domain.PlatformWalletID + `' ELSE from_account END AS acct,
                amount
-        FROM ledger_entries WHERE type IN ('fund', 'delivery', 'ad', 'fee', 'fee_refund', 'withdrawal')
+        FROM ledger_entries WHERE type IN ('fund', 'delivery', 'ad', 'fee', 'fee_refund', 'withdrawal', 'commission')
     ) debits GROUP BY acct
 ) o ON o.acct = CAST(w.user_id AS TEXT)
 LEFT JOIN (

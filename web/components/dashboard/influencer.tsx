@@ -1,17 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, Copy, ExternalLink, Loader2, Plus, X } from "@/components/icons";
+import { ChevronRight, Copy, Loader2, Plus, X } from "@/components/icons";
 import { Panel, RecordList, Figures } from "@/components/dashboard/widgets";
 import { EmptyState, FieldError, LoadError } from "@/components/site/states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { formatKobo } from "@/lib/ads";
 import { formatLagosDateTime } from "@/lib/format";
 import { getFriendlyErrorMessage } from "@/lib/errors";
+import { BANKS } from "@/lib/withdrawals";
 import {
   commissionPct,
   commissionTone,
@@ -43,16 +43,9 @@ function StatePill({ state, tone }: { state: string; tone: ReturnType<typeof sta
 }
 
 /* ── Copy link button ───────────────────────────────────────────── */
-function CopyLink({ slug, ownerHandle }: { slug: string; ownerHandle?: string }) {
+function CopyLink({ pkg }: { pkg: InfluencerPackage }) {
   const [copied, setCopied] = useState(false);
-  // The tracking route lives on the Go API, not the Next.js web app.
-  // Strip /api/v1 from the API base to get the root API URL.
-  const apiRoot = process.env.NEXT_PUBLIC_API_URL
-    ? process.env.NEXT_PUBLIC_API_URL.replace(/\/api\/v1\/?$/, "")
-    : "https://luxebeau-api.onrender.com";
-  const url = ownerHandle
-    ? `${apiRoot}/ref/${ownerHandle}/${slug}`
-    : `${apiRoot}/ref/-/${slug}`;
+  const url = `${window.location.origin}/r/${pkg.id}-${pkg.slug}`;
 
   const copy = () => {
     navigator.clipboard.writeText(url).then(() => {
@@ -157,6 +150,7 @@ function PackageForm({ initial, pending, onClose, onSubmit }: FormProps) {
     if (!scope.trim() || scope.trim().length < 10) return setError("Describe the scope (at least 10 characters).");
     if (!bps || bps < 1 || bps > 5000) return setError("Commission must be between 0.01% and 50%.");
     if (!initial && !slug.trim()) return setError("Enter a link name.");
+    if ((bankCode || accountNumber) && !(bankCode && /^\d{10}$/.test(accountNumber))) return setError("Choose the bank and enter the 10-digit account number.");
     setError("");
     onSubmit({
       slug: slug.trim().toLowerCase(),
@@ -174,11 +168,11 @@ function PackageForm({ initial, pending, onClose, onSubmit }: FormProps) {
   };
 
   const field = (label: string, control: React.ReactNode, hint?: string) => (
-    <div>
-      <Label className="mb-1.5 block text-[13px] font-medium">{label}</Label>
+    <label className="block">
+      <span className="mb-1.5 block text-[13px] font-medium">{label}</span>
       {control}
-      {hint && <p className="mt-1 text-[12px] text-muted">{hint}</p>}
-    </div>
+      {hint && <span className="mt-1 block text-[12px] text-muted">{hint}</span>}
+    </label>
   );
 
   return (
@@ -231,7 +225,7 @@ function PackageForm({ initial, pending, onClose, onSubmit }: FormProps) {
                 inputMode="decimal"
                 placeholder="10"
               />,
-              "Your net payout after the platform fee.",
+              "A share of the price of the goods, taken from what you are paid.",
             )}
           </div>
 
@@ -260,13 +254,19 @@ function PackageForm({ initial, pending, onClose, onSubmit }: FormProps) {
               onChange={e => setAgreement(e.target.value)}
               rows={3}
               className="lb-input"
-              placeholder="Commission is paid 7 days after delivery is confirmed…"
+              placeholder="Commission is paid after the buyer confirms delivery."
             />,
           )}
 
-          <p className="text-[13px] font-semibold text-ink">Payout bank details (optional)</p>
+          <p className="text-[13px] font-semibold text-ink">Influencer&apos;s bank details</p>
+          <p className="!mt-1 text-[12px] text-muted">We send their commission here once it reaches ₦1,000.</p>
           <div className="grid gap-4 sm:grid-cols-3">
-            {field("Bank code", <Input value={bankCode} onChange={e => setBankCode(e.target.value)} placeholder="058" maxLength={10} />)}
+            {field("Bank", (
+              <select value={bankCode} onChange={e => setBankCode(e.target.value)} className="lb-input h-11">
+                <option value="">Choose a bank</option>
+                {BANKS.map(b => <option key={b.code} value={b.code}>{b.name}</option>)}
+              </select>
+            ))}
             {field("Account number", <Input value={accountNumber} onChange={e => setAccountNumber(e.target.value.replace(/\D/g, ""))} placeholder="0123456789" maxLength={10} />)}
             {field("Account name", <Input value={accountName} onChange={e => setAccountName(e.target.value)} placeholder="Chioma Obi" />)}
           </div>
@@ -330,7 +330,10 @@ function PackageCard({
         </div>
       </div>
 
-      <CopyLink slug={pkg.slug} />
+      {pkg.payout_issue && <p role="alert" className="text-[13px] text-destructive">{pkg.payout_issue}</p>}
+      {pkg.total_earned_kobo > 0 && !pkg.account_number && <p className="text-[13px] text-muted">Add bank details so we can pay this influencer.</p>}
+
+      {pkg.state === "active" && <CopyLink pkg={pkg} />}
 
       <div className="flex flex-wrap items-center gap-2 pt-1">
         <Button size="sm" variant="outline" onClick={onEdit}>Edit</Button>
@@ -405,7 +408,7 @@ export function InfluencerPackages({ enabled }: { enabled: boolean }) {
       <div className="flex items-center justify-between">
         <div>
           <p className="text-[14px] text-muted">
-            Create a unique referral link for each influencer. They earn a commission on every order they bring in.
+            Create a unique referral link for each influencer. They earn a commission on every order placed within 30 days of opening it.
           </p>
         </div>
         <Button onClick={() => setEditing({ mode: "new" })} size="sm">

@@ -1,11 +1,11 @@
 package escrow
 
 import (
+	"errors"
 	"log/slog"
 
 	"github.com/gin-gonic/gin"
 
-	"luxebeau/internal/domain"
 	"luxebeau/internal/response"
 )
 
@@ -44,24 +44,95 @@ func (h *Handler) Create(c *gin.Context) {
 		return
 	}
 	uid, _ := actor(c)
-	e, err := h.service.Create(c.Request.Context(), CreateInput{
-		Kind:       domain.EscrowKindLink,
-		BuyerPhone: req.BuyerPhone,
-		BuyerName:  req.BuyerName,
-		PayeeID:    uid,
-		Title:      req.Title,
-		Amount:     req.Amount,
-		// The rail decides whether funding takes real money, so it is never the
-		// caller's choice.
-		Rail:         domain.RailWallet,
+	e, err := h.service.CreateLink(c.Request.Context(), CreateInput{
+		BuyerPhone:   req.BuyerPhone,
+		BuyerName:    req.BuyerName,
+		PayeeID:      uid,
+		Title:        req.Title,
+		Amount:       req.Amount,
 		DeliveryCity: req.DeliveryCity,
 		Note:         req.Note,
 	})
+	if errors.Is(err, ErrSellerInactive) {
+		response.Forbidden(c, "You can create payment links once your account is approved.")
+		return
+	}
 	if err != nil {
+		h.logger.Error("create trust link failed", slog.Any("error", err))
 		response.InternalError(c, "We couldn't create this link. Please try again.")
 		return
 	}
 	response.Created(c, gin.H{"escrow": e})
+}
+
+// linkError answers with a trust link problem the buyer can act on; anything
+// else is logged and reported generically.
+func (h *Handler) linkError(c *gin.Context, what string, err error) {
+	switch {
+	case errors.Is(err, ErrLinkNotFound):
+		response.NotFound(c, err.Error())
+	case errors.Is(err, ErrLinkClosed), errors.Is(err, ErrLinkTaken), errors.Is(err, ErrLinkOwn),
+		errors.Is(err, ErrSellerInactive), errors.Is(err, ErrNotDeliverable):
+		response.Conflict(c, err.Error())
+	default:
+		h.logger.Error(what+" failed", slog.Any("error", err))
+		response.InternalError(c, "Something went wrong. Please try again.")
+	}
+}
+
+// PublicLink: GET /trust-links/:id. What the buyer sees before signing in.
+func (h *Handler) PublicLink(c *gin.Context) {
+	l, err := h.service.PublicLink(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		h.linkError(c, "read trust link", err)
+		return
+	}
+	response.OK(c, gin.H{"link": l})
+}
+
+// ClaimLink: POST /escrows/:id/claim. Ties the link to the buyer about to pay.
+func (h *Handler) ClaimLink(c *gin.Context) {
+	uid, _ := actor(c)
+	e, err := h.service.ClaimLink(c.Request.Context(), c.Param("id"), uid)
+	if err != nil {
+		h.linkError(c, "claim trust link", err)
+		return
+	}
+	response.OK(c, gin.H{"escrow": e})
+}
+
+// VerifyLink: POST /escrows/:id/verify. Checks a card payment with Paystack.
+func (h *Handler) VerifyLink(c *gin.Context) {
+	var req struct {
+		Reference string `json:"reference" binding:"required,max=60"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "We need the payment reference to check it.")
+		return
+	}
+	uid, _ := actor(c)
+	e, err := h.service.VerifyLinkPayment(c.Request.Context(), c.Param("id"), uid, req.Reference)
+	if errors.Is(err, ErrLinkNotFound) {
+		h.linkError(c, "verify trust link", err)
+		return
+	}
+	if err != nil {
+		h.logger.Warn("trust link payment not confirmed", slog.String("escrow", c.Param("id")), slog.Any("error", err))
+		response.BadRequest(c, "We couldn't confirm this payment yet. If you were charged, this page will update by itself within a few minutes.")
+		return
+	}
+	response.OK(c, gin.H{"escrow": e})
+}
+
+// MarkDelivered: POST /escrows/:id/delivered. The seller says the goods arrived.
+func (h *Handler) MarkDelivered(c *gin.Context) {
+	uid, _ := actor(c)
+	e, err := h.service.MarkDelivered(c.Request.Context(), c.Param("id"), uid)
+	if err != nil {
+		h.linkError(c, "mark trust link delivered", err)
+		return
+	}
+	response.OK(c, gin.H{"escrow": e})
 }
 
 // List returns the signed-in user's escrows (as buyer and as payee).

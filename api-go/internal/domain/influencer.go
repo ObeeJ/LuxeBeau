@@ -4,9 +4,9 @@ import "time"
 
 // Influencer package lifecycle states.
 const (
-	InfluencerPackageActive   = "active"
-	InfluencerPackagePaused   = "paused"   // owner paused it
-	InfluencerPackageExpired  = "expired"  // tenure ended
+	InfluencerPackageActive    = "active"
+	InfluencerPackagePaused    = "paused"  // owner paused it
+	InfluencerPackageExpired   = "expired" // tenure ended
 	InfluencerPackageCancelled = "cancelled"
 )
 
@@ -14,6 +14,7 @@ const (
 const (
 	CommissionPending   = "pending"   // order paid, escrow funded, waiting for delivery
 	CommissionEarned    = "earned"    // escrow released, ready to pay out
+	CommissionPaying    = "paying"    // sent to the bank, waiting for it to confirm
 	CommissionPaid      = "paid"      // transferred to influencer's bank
 	CommissionCancelled = "cancelled" // order refunded, commission voided
 )
@@ -25,17 +26,17 @@ const AttributionWindowDays = 30
 // InfluencerPackage is the contract a business owner creates for one influencer.
 // A seller/artisan can create as many as they want, each with its own terms.
 type InfluencerPackage struct {
-	ID       uint   `gorm:"primaryKey;autoIncrement" json:"id"`
-	OwnerID  string `gorm:"type:uuid;not null;index" json:"owner_id"` // seller or artisan user id
+	ID      uint   `gorm:"primaryKey;autoIncrement" json:"id"`
+	OwnerID string `gorm:"type:uuid;not null;index" json:"owner_id"` // seller or artisan user id
 	// Slug is the unique handle for this influencer's link, e.g. "chioma-beauty".
-	// Combined with the owner's storefront: arike-spa.luxebeau.com?ref=chioma-beauty
+	// The link is /r/{id}-{slug} on the website.
 	Slug string `gorm:"type:varchar(80);not null;uniqueIndex:idx_owner_slug" json:"slug"`
 
 	// Influencer details (filled by the business owner).
-	InfluencerName    string `gorm:"type:varchar(120);not null" json:"influencer_name"`
-	InfluencerEmail   string `gorm:"type:varchar(255)" json:"influencer_email"`
-	InfluencerPhone   string `gorm:"type:varchar(20)" json:"influencer_phone"`
-	InfluencerHandle  string `gorm:"type:varchar(120)" json:"influencer_handle"` // IG/TikTok handle
+	InfluencerName   string `gorm:"type:varchar(120);not null" json:"influencer_name"`
+	InfluencerEmail  string `gorm:"type:varchar(255)" json:"influencer_email"`
+	InfluencerPhone  string `gorm:"type:varchar(20)" json:"influencer_phone"`
+	InfluencerHandle string `gorm:"type:varchar(120)" json:"influencer_handle"` // IG/TikTok handle
 	// Scope describes what the influencer will do (free text, shown in the agreement).
 	Scope string `gorm:"type:text;not null" json:"scope"`
 	// Agreement is the full terms the owner sets. Stored verbatim; shown to
@@ -51,6 +52,10 @@ type InfluencerPackage struct {
 	AccountNumber string `gorm:"type:varchar(20)" json:"account_number"`
 	AccountName   string `gorm:"type:varchar(120)" json:"account_name"`
 
+	// PayoutIssue says why the last payout could not be made. Payouts wait until
+	// the owner saves the package again with correct details.
+	PayoutIssue string `gorm:"type:varchar(200);not null;default:''" json:"payout_issue,omitempty"`
+
 	// Tenure: the package is only active between these dates.
 	// StartsAt nil = active immediately. EndsAt nil = no expiry.
 	StartsAt *time.Time `json:"starts_at,omitempty"`
@@ -61,20 +66,20 @@ type InfluencerPackage struct {
 	UpdatedAt time.Time `json:"updated_at"`
 
 	// Computed on read, never stored.
-	TotalEarned    int64 `gorm:"-" json:"total_earned_kobo,omitempty"`
-	TotalPaid      int64 `gorm:"-" json:"total_paid_kobo,omitempty"`
-	TotalPending   int64 `gorm:"-" json:"total_pending_kobo,omitempty"`
-	ConversionCount int  `gorm:"-" json:"conversion_count,omitempty"`
+	TotalEarned     int64 `gorm:"-" json:"total_earned_kobo,omitempty"`
+	TotalPaid       int64 `gorm:"-" json:"total_paid_kobo,omitempty"`
+	TotalPending    int64 `gorm:"-" json:"total_pending_kobo,omitempty"`
+	ConversionCount int   `gorm:"-" json:"conversion_count,omitempty"`
 }
 
 // InfluencerReferral records one attribution: a buyer arrived via a package
 // link and later placed an order within the attribution window.
 type InfluencerReferral struct {
-	ID        uint   `gorm:"primaryKey;autoIncrement" json:"id"`
-	PackageID uint   `gorm:"not null;index" json:"package_id"`
+	ID        uint `gorm:"primaryKey;autoIncrement" json:"id"`
+	PackageID uint `gorm:"not null;index" json:"package_id"`
 	// BuyerID is set when the buyer is logged in; empty for guests who later
 	// sign in (matched by session token until checkout).
-	BuyerID   string `gorm:"type:uuid;index" json:"buyer_id,omitempty"`
+	BuyerID string `gorm:"type:uuid;index;default:null" json:"buyer_id,omitempty"`
 	// Token is the anonymous session identifier set in the cookie.
 	Token     string    `gorm:"type:varchar(64);index" json:"-"`
 	ClickedAt time.Time `gorm:"not null" json:"clicked_at"`

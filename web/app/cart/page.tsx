@@ -21,6 +21,7 @@ import { deliverySchema, verifyOrderPayment, type OrderResult } from "@/lib/api"
 import { useSignedInGate } from "@/lib/use-signed-in-gate";
 import { useAuthModal } from "@/components/auth/auth-dialog";
 import { getFriendlyErrorMessage } from "@/lib/errors";
+import { openPaystack } from "@/lib/paystack";
 import { cn } from "@/lib/utils";
 import { NG_STATES } from "@/lib/data";
 
@@ -66,52 +67,17 @@ export default function CartPage() {
   const canPlace = Boolean(q) && !quote.isError && !quote.settling && !quote.isPlaceholderData && !quote.isFetching;
   const balance = wallet.data?.balanceNGN;
 
-  /* Dynamically loads Paystack inline script if not present */
-  const loadPaystack = (): Promise<boolean> => {
-    return new Promise(resolve => {
-      if (typeof window === "undefined") return resolve(false);
-      if ((window as any).PaystackPop) return resolve(true);
-      const existing = document.getElementById("paystack-inline-js");
-      if (existing) {
-        existing.addEventListener("load", () => resolve(true), { once: true });
-        return;
-      }
-      const script = document.createElement("script");
-      script.id = "paystack-inline-js";
-      script.src = "https://js.paystack.co/v1/inline.js";
-      script.async = true;
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
-      document.body.appendChild(script);
-    });
-  };
-
-  /* Launches Paystack inline modal for card/transfer/ussd payment */
+  /* Opens Paystack's window for a card, transfer or USSD payment. */
   const triggerPaystack = async (order: OrderResult) => {
     setIsOpeningPaystack(true);
-    const loaded = await loadPaystack();
-    setIsOpeningPaystack(false);
-
-    const email = useAuth.getState().user?.email;
-    const publicKey = process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY;
-
-    if (!loaded || !(window as any).PaystackPop || !publicKey || !email) {
-      setPlaced(order);
-      setFormError("We couldn't open the payment window. Check your connection and try again. Your order is saved.");
-      return;
-    }
     setFormError("");
-
-    const handler = (window as any).PaystackPop.setup({
-      key: publicKey,
-      email: email,
-      amount: order.totalKobo, // the server's exact total in kobo
-      ref: order.id,
-      currency: "NGN",
-      // Paystack rejects an async function here, so the work runs inside a plain one.
-      callback: (response: { reference: string }) => {
+    const opened = await openPaystack({
+      email: useAuth.getState().user?.email,
+      amountKobo: order.totalKobo, // the server's exact total
+      reference: order.id,
+      onPaid: reference => {
         setIsVerifying(true);
-        verifyOrderPayment(order.id, response.reference)
+        verifyOrderPayment(order.id, reference)
           .then(setPlaced)
           .catch(() => {
             // Only the server decides an order is paid; never claim it here.
@@ -120,11 +86,13 @@ export default function CartPage() {
           })
           .finally(() => setIsVerifying(false));
       },
-      onClose: () => {
-        setPlaced(order);
-      },
+      onClose: () => setPlaced(order),
     });
-    handler.openIframe();
+    setIsOpeningPaystack(false);
+    if (!opened) {
+      setPlaced(order);
+      setFormError("We couldn't open the payment window. Check your connection and try again. Your order is saved.");
+    }
   };
 
   const manualVerify = async (orderId: string) => {

@@ -48,6 +48,8 @@ type Order struct {
 	// {"seller-id": kobo}. It is empty on orders placed before sellers kept their
 	// own delivery fee, which are held under the old rules.
 	DeliverySplit string `gorm:"type:text" json:"-"`
+	// ReferralToken is the influencer-link visit the buyer came from, if any.
+	ReferralToken string `gorm:"type:varchar(64)" json:"-"`
 	Total         int64  `gorm:"type:bigint;not null" json:"total"`
 	PaymentMethod  string      `gorm:"type:varchar(50);not null" json:"payment_method"`
 	PaymentStatus  string      `gorm:"type:varchar(20);default:'pending'" json:"payment_status"`  // pending, paid, failed, refunded

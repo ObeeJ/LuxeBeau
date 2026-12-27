@@ -4,20 +4,16 @@ import (
 	"context"
 	crand "crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
-	"net/url"
-	"os"
 	"strings"
-	"time"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 	"luxebeau/internal/domain"
 	"luxebeau/internal/escrow"
+	"luxebeau/internal/paystack"
 	"luxebeau/internal/seller"
 )
 
@@ -152,6 +148,7 @@ func (s *orderService) CreateCheckout(ctx context.Context, buyerID string, items
 			Phone:          phone,
 		}
 
+		o.ReferralToken = domain.ReferralFrom(ctx)
 		o.SetDeliveryBySeller(split)
 
 		if payMethod == "wallet" {
@@ -341,60 +338,13 @@ func (s *orderService) VerifyPayment(ctx context.Context, orderID string, refere
 		return order, nil
 	}
 
-	secret := os.Getenv("PAYSTACK_SECRET_KEY")
-	if secret == "" {
-		return nil, errors.New("payment gateway not configured")
-	}
-
-	// PAYSTACK_API_URL points at a fake Paystack in end-to-end tests, as it does
-	// for withdrawals; empty means the real one.
-	base := strings.TrimRight(os.Getenv("PAYSTACK_API_URL"), "/")
-	if base == "" {
-		base = "https://api.paystack.co"
-	}
-	reqURL := base + "/transaction/verify/" + url.PathEscape(reference)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
+	paid, err := paystack.Verify(ctx, reference)
 	if err != nil {
-		return nil, fmt.Errorf("paystack verify request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+secret)
-	req.Header.Set("Accept", "application/json")
-
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("paystack verify http call: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("paystack verification returned HTTP %d", resp.StatusCode)
+		return nil, err
 	}
 
-	var pResp struct {
-		Status  bool   `json:"status"`
-		Message string `json:"message"`
-		Data    struct {
-			Reference string `json:"reference"`
-			Status    string `json:"status"`
-			Amount    int64  `json:"amount"` // in kobo
-			Currency  string `json:"currency"`
-		} `json:"data"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&pResp); err != nil {
-		return nil, fmt.Errorf("paystack verify response decode: %w", err)
-	}
-
-	if !pResp.Status || pResp.Data.Status != "success" {
-		return nil, fmt.Errorf("payment not successful (status: %s)", pResp.Data.Status)
-	}
-
-	if pResp.Data.Reference != order.ID {
-		return nil, errors.New("payment reference does not belong to this order")
-	}
-
-	if pResp.Data.Amount != order.Total {
-		return nil, fmt.Errorf("payment amount mismatch: expected %d kobo, got %d kobo", order.Total, pResp.Data.Amount)
+	if paid.Amount != order.Total {
+		return nil, fmt.Errorf("payment amount mismatch: expected %d kobo, got %d kobo", order.Total, paid.Amount)
 	}
 
 	// Confirm payment in database transaction with escrow hold and ledger write
@@ -402,8 +352,8 @@ func (s *orderService) VerifyPayment(ctx context.Context, orderID string, refere
 		Provider:  "paystack",
 		Reference: order.ID,
 		Succeeded: true,
-		Amount:    pResp.Data.Amount,
-		Currency:  pResp.Data.Currency,
+		Amount:    paid.Amount,
+		Currency:  paid.Currency,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("confirm payment: %w", err)

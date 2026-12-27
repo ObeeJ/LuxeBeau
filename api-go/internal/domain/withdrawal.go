@@ -21,6 +21,9 @@ type Withdrawal struct {
 	BankCode      string `gorm:"type:varchar(10);not null" json:"bank_code"`
 	AccountNumber string `gorm:"type:varchar(20);not null" json:"account_number"`
 	AccountName   string `gorm:"type:varchar(120);not null" json:"account_name"`
+	// Kind is empty for a partner's own withdrawal and "influencer" for a
+	// commission payout, whose money left the seller when the order completed.
+	Kind string `gorm:"type:varchar(20);not null;default:''" json:"-"`
 	// IdempotencyKey prevents double-submission on retries.
 	IdempotencyKey string `gorm:"type:varchar(80);uniqueIndex;not null" json:"-"`
 	// RecipientCode is Paystack's saved bank recipient (RCP_...), created before

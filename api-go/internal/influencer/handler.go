@@ -2,7 +2,6 @@ package influencer
 
 import (
 	"log/slog"
-	"net/http"
 	"strconv"
 	"time"
 
@@ -30,8 +29,8 @@ type packageRequest struct {
 	Scope            string  `json:"scope" binding:"required,min=10,max=2000"`
 	Agreement        string  `json:"agreement" binding:"omitempty,max=10000"`
 	CommissionBps    int     `json:"commission_bps" binding:"required,min=1,max=5000"`
-	BankCode         string  `json:"bank_code" binding:"omitempty,len=3"`
-	AccountNumber    string  `json:"account_number" binding:"omitempty,len=10"`
+	BankCode         string  `json:"bank_code" binding:"omitempty,min=3,max=10,numeric"`
+	AccountNumber    string  `json:"account_number" binding:"omitempty,len=10,numeric"`
 	AccountName      string  `json:"account_name" binding:"omitempty,max=120"`
 	StartsAt         *string `json:"starts_at"` // ISO 8601 date string
 	EndsAt           *string `json:"ends_at"`
@@ -179,43 +178,29 @@ func (h *Handler) SetState(c *gin.Context) {
 	response.OK(c, gin.H{"message": "Package updated"})
 }
 
-// Track: GET /ref/:ownerSlug/:influencerSlug
-// This is the public tracking link. It records the click, sets a cookie,
-// and redirects to the owner's storefront.
-func (h *Handler) Track(c *gin.Context) {
-	ownerSlug := c.Param("ownerSlug")
-	influencerSlug := c.Param("influencerSlug")
-
-	pkg, err := h.service.GetByOwnerSlug(c.Request.Context(), ownerSlug, influencerSlug)
-	if err != nil {
-		// Redirect to homepage rather than showing a 404 — broken links
-		// should still land the visitor somewhere useful.
-		c.Redirect(http.StatusFound, "/")
+// Visit: POST /referrals/visit. The website calls it when someone opens an
+// influencer's link; the answer says where to send them.
+func (h *Handler) Visit(c *gin.Context) {
+	var req struct {
+		ID    uint   `json:"id" binding:"required"`
+		Slug  string `json:"slug" binding:"required,max=80"`
+		Token string `json:"token" binding:"max=64"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "That link isn't valid.")
 		return
 	}
-
-	// Read existing token from cookie (returning visitor keeps attribution).
-	existingToken, _ := c.Cookie("lb_ref")
-	buyerID, _ := c.Get("userID")
-	bid, _ := buyerID.(string)
-
-	token, err := h.service.TrackClick(c.Request.Context(), pkg.ID, bid, existingToken)
+	v, err := h.service.RecordVisit(c.Request.Context(), req.ID, req.Slug, req.Token)
+	if err == ErrPackageNotFound {
+		response.NotFound(c, "That link is no longer active.")
+		return
+	}
 	if err != nil {
-		h.logger.Warn("track click failed", slog.Any("error", err))
+		h.logger.Error("record referral visit failed", slog.Any("error", err))
+		response.InternalError(c, "We couldn't open that link. Please try again.")
+		return
 	}
-
-	// Set a 30-day cookie so the attribution survives across sessions.
-	c.SetCookie("lb_ref", token, 30*24*3600, "/", "", true, false)
-	// Also store which package this token belongs to so checkout can look it up.
-	c.SetCookie("lb_ref_pkg", strconv.FormatUint(uint64(pkg.ID), 10), 30*24*3600, "/", "", true, false)
-
-	// Redirect to the owner's storefront (or homepage if no slug set).
-	dest := "/"
-	var owner struct{ StorefrontSlug string }
-	if h.service.db.Raw("SELECT storefront_slug FROM users WHERE id = ?", pkg.OwnerID).Scan(&owner).Error == nil && owner.StorefrontSlug != "" {
-		dest = "/storefront/" + owner.StorefrontSlug
-	}
-	c.Redirect(http.StatusFound, dest)
+	response.OK(c, gin.H{"visit": v})
 }
 
 // GetCommissions: GET /me/influencer-packages/:id/commissions

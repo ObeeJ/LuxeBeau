@@ -14,6 +14,12 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // Serves the API from the site's own domain so the browser keeps the session
+  // cookie. Off (API_ORIGIN empty) once the API has an address on our domain.
+  async rewrites() {
+    const api = process.env.API_ORIGIN;
+    return api ? [{ source: "/api/v1/:path*", destination: `${api}/api/v1/:path*` }] : [];
+  },
   async redirects() {
     return [
       { source: "/login", destination: "/dashboard", permanent: false },

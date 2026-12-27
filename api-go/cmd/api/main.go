@@ -247,6 +247,8 @@ func main() {
 	promotionService := promotion.NewServiceWithDB(promotionRepo, db, logger)
 	// A Paystack payment whose reference is not an order is an ad payment.
 	orderHandler.WithFallbackConfirmer(promotionService)
+	// ...or a trust link payment.
+	orderHandler.WithFallbackConfirmer(escrowService)
 	promotionHandler := promotion.NewHandler(promotionService, logger)
 
 	// ── Router ──────────────────────────────────────────────
@@ -384,6 +386,10 @@ func main() {
 		v1.POST("/storefronts/check-handle", storefrontHandler.CheckHandle)
 		v1.POST("/storefronts/theme-preview", storefrontHandler.ThemePreview)
 
+		// Influencer links and trust links, opened by people without an account
+		v1.POST("/referrals/visit", rateLimiter.RateLimit(2, 10), influencerHandler.Visit)
+		v1.GET("/trust-links/:id", rateLimiter.RateLimit(5, 20), escrowHandler.PublicLink)
+
 		// Featured Ads & Sponsored Spotlights
 		v1.GET("/featured-ads/active", promotionHandler.ListActive)
 		v1.GET("/featured-ads/pricing", publicCache.Middleware(), promotionHandler.PricingInfo)
@@ -457,7 +463,10 @@ func main() {
 
 		// ── Escrow (held funds + B2B2C escrow links) ─────────
 		protected.GET("/escrows", escrowHandler.List)
-		protected.POST("/escrows", escrowHandler.Create)
+		protected.POST("/escrows", auth.RequireRole("seller", "artisan", "admin"), rateLimiter.RateLimit(1, 10), escrowHandler.Create)
+		protected.POST("/escrows/:id/claim", rateLimiter.RateLimit(2, 10), escrowHandler.ClaimLink)
+		protected.POST("/escrows/:id/verify", rateLimiter.RateLimit(2, 10), escrowHandler.VerifyLink)
+		protected.POST("/escrows/:id/delivered", escrowHandler.MarkDelivered)
 		protected.GET("/escrows/:id", escrowHandler.Get)
 		protected.POST("/escrows/:id/fund", escrowHandler.Fund)
 		protected.POST("/escrows/:id/release", escrowHandler.Release)
@@ -540,7 +549,7 @@ func main() {
 		jobs.Task{Name: "return unpaid stock", Run: order.NewStockKeeper(db, logger).ReturnUnpaid},
 		jobs.Task{Name: "expire unanswered bookings", Run: bookingJobs.ExpireStale},
 		jobs.Task{Name: "booking reminders", Run: bookingJobs.SendReminders},
-		jobs.Task{Name: "influencer payouts", Run: influencerService.PayOutEarned},
+		jobs.Task{Name: "influencer payouts", Run: withdrawalService.PayInfluencers},
 		// A bank payout that was debited but never reached Paystack is resent
 		// (with its original reference, so it can never be paid twice).
 		jobs.Task{Name: "retry stuck withdrawals", Run: func(ctx context.Context) (int, error) {
