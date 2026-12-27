@@ -152,6 +152,11 @@ func (s *Service) ConfirmPayment(ctx context.Context, n domain.PaymentNotice) (d
 			outcome = domain.PaymentAmountInvalid
 			return nil
 		}
+		// Money already given back can never pay for the link later, for example
+		// after a suspended seller is reinstated.
+		if returned, err := paymentReturned(tx, e.ID, n.Reference); err != nil || returned {
+			return err
+		}
 		if e.State != domain.EscrowPending {
 			if e.PaymentRef == n.Reference {
 				return nil // the same payment reported again
@@ -197,16 +202,19 @@ func (s *Service) ConfirmPayment(ctx context.Context, n domain.PaymentNotice) (d
 	return outcome, nil
 }
 
+func paymentReturned(tx *gorm.DB, escrowID, reference string) (bool, error) {
+	var n int64
+	err := tx.Model(&domain.LedgerEntry{}).
+		Where("escrow_id = ? AND type = ? AND memo = ?", escrowID, "overpayment", reference).
+		Count(&n).Error
+	return n > 0, err
+}
+
 // returnPayment credits the buyer's wallet with a card payment the link cannot
 // take: a second one, or one for a seller who has just been suspended. Each
-// payment is returned once, however often it is reported.
+// payment is returned once: ConfirmPayment checks paymentReturned first, with the
+// escrow locked.
 func (s *Service) returnPayment(tx *gorm.DB, e *domain.Escrow, n domain.PaymentNotice) error {
-	var seen int64
-	if err := tx.Model(&domain.LedgerEntry{}).
-		Where("escrow_id = ? AND type = ? AND memo = ?", e.ID, "overpayment", n.Reference).
-		Count(&seen).Error; err != nil || seen > 0 {
-		return err
-	}
 	if err := adjust(tx, e.BuyerID, n.Amount); err != nil {
 		return err
 	}

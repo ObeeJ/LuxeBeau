@@ -255,5 +255,13 @@ func TestLink_SellerSuspendedMidPayment(t *testing.T) {
 	if n, err := s.SweepAutoReleases(ctx); err != nil || n != 0 {
 		t.Fatalf("released %d to a suspended seller (%v)", n, err)
 	}
+	// Reinstated later: the refunded payment must not also pay for the link.
+	db.Model(&domain.User{}).Where("id = ?", payee).Update("status", "active")
+	if out, err := s.ConfirmPayment(ctx, paid(paying.ID, total)); err != nil || out != domain.PaymentIgnored {
+		t.Fatalf("replayed a refunded payment: %s %v", out, err)
+	}
+	if got, _ := s.Get(ctx, paying.ID); got.State != domain.EscrowPending || balance(db, buyer) != total {
+		t.Fatalf("refunded payment counted twice: link %s, buyer %d", got.State, balance(db, buyer))
+	}
 	assertBooksBalance(t, db)
 }

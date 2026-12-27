@@ -5,12 +5,12 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "build:worker": "opennextjs-cloudflare build",
+    "build:worker": "NEXT_PUBLIC_API_URL=/api/v1 API_ORIGIN=https://luxebeau-api.onrender.com opennextjs-cloudflare build",
     "start": "next start",
     "test": "jest",
     "lint": "eslint --ignore-pattern '.open-next/**' --ignore-pattern '.wrangler/**'",
-    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
-    "preview": "opennextjs-cloudflare build && wrangler dev"
+    "deploy": "pnpm build:worker && opennextjs-cloudflare deploy",
+    "preview": "pnpm build:worker && wrangler dev"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.20.14",
