@@ -7,7 +7,7 @@ import { formatNaira } from "@/lib/format";
    Wire shapes follow api-go/internal/promotion (snake_case, money in KOBO).
    An ad starts "pending" and only goes live after it is paid. */
 
-export type AdPlanId = "7_days" | "30_days" | "annual";
+export type AdPlanId = "7_days" | "30_days" | "annual" | "launch";
 export type AdTargetType = "product" | "storefront" | "artisan";
 
 export const AD_TARGETS: { id: AdTargetType; label: string; hint: string }[] = [
@@ -19,14 +19,21 @@ export const AD_TARGETS: { id: AdTargetType; label: string; hint: string }[] = [
 /* Used for display until (or if) the live pricing loads. The amount a
    customer is charged always comes from the created ad, never from here. */
 export const FALLBACK_PLANS: AdPlan[] = [
-  { id: "7_days", amountKobo: 500_000, days: 7, tag: "Starter Boost" },
-  { id: "30_days", amountKobo: 1_500_000, days: 30, tag: "Most Popular (Save 25%)" },
-  { id: "annual", amountKobo: 12_000_000, days: 365, tag: "Best Value (4 Months Free)" },
+  { id: "7_days", amountKobo: 500_000, days: 7, tag: "One week" },
+  { id: "30_days", amountKobo: 1_500_000, days: 30, tag: "One month" },
+  { id: "annual", amountKobo: 12_000_000, days: 365, tag: "One year" },
 ];
 
 export type AdPlan = { id: AdPlanId; amountKobo: number; days: number; tag: string };
 
-export const adPlanIdSchema = z.enum(["7_days", "30_days", "annual"]);
+export const adPlanIdSchema = z.enum(["7_days", "30_days", "annual", "launch"]);
+
+/* While the shop is new the only ad is a free week, a few in all. Paid plans open
+   later (ADS_PAID_OPEN on the API). Without this answer we never show a price. */
+export const adOfferSchema = z
+  .object({ paid_open: z.boolean(), launch: z.object({ days: z.number(), spots: z.number(), left: z.number() }) })
+  .transform(o => ({ paidOpen: o.paid_open, ...o.launch }));
+export type AdOffer = z.infer<typeof adOfferSchema>;
 
 const planEntrySchema = z.object({
   amount_kobo: z.number().int().nonnegative(),
@@ -53,6 +60,7 @@ export const myAdSchema = z.object({
   type: z.enum(["product", "storefront", "artisan"]),
   title: z.string(),
   image_url: z.string().optional().default(""),
+  link_url: z.string().optional().default(""),
   plan: z.string(),
   amount_kobo: z.number().int(),
   status: z.string(),
@@ -78,6 +86,18 @@ export function formatKobo(kobo: number): string {
   return formatNaira(kobo / 100);
 }
 
+/** What one day costs, rounded to the nearest naira. */
+export function perDayNaira(p: AdPlan): number {
+  return Math.round(p.amountKobo / 100 / p.days);
+}
+
+/** How much less a day costs than on the shortest plan, in whole percent. Every
+    plan is compared with the same thing, so the savings can be compared too. */
+export function savingPercent(p: AdPlan, plans: AdPlan[]): number {
+  const base = plans.reduce((a, b) => (b.days < a.days ? b : a), p);
+  return Math.max(0, Math.round((1 - p.amountKobo / p.days / (base.amountKobo / base.days)) * 100));
+}
+
 /** Wallet can pay only when its balance is known and covers the price. */
 export function canPayFromWallet(balanceKobo: number | undefined, priceKobo: number): boolean {
   return balanceKobo !== undefined && priceKobo > 0 && balanceKobo >= priceKobo;
@@ -94,6 +114,7 @@ export function durationLabel(days: number): string {
 }
 
 export function planLabel(id: string): string {
+  if (id === "launch") return "Free launch week";
   if (id === "7_days") return "7 days";
   if (id === "30_days") return "30 days";
   if (id === "annual") return "Annual";
@@ -215,6 +236,10 @@ export function payAdWithWallet(id: string) {
 
 export function useAdPricing() {
   return useQuery({ queryKey: ["ads", "pricing"], staleTime: 10 * 60 * 1000, queryFn: fetchAdPricing });
+}
+
+export function useAdOffer() {
+  return useQuery({ queryKey: ["ads", "offer"], staleTime: 60 * 1000, queryFn: () => apiFetch("/featured-ads/pricing", adOfferSchema) });
 }
 
 export function useMyAds(enabled: boolean) {

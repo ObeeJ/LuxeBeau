@@ -260,6 +260,7 @@ func main() {
 	// Paid ads & featured promotions
 	promotionRepo := promotion.NewGormRepository(db)
 	promotionService := promotion.NewServiceWithDB(promotionRepo, db, logger)
+	promotionService.SetLaunchOnly(os.Getenv("ADS_PAID_OPEN") != "true")
 	// A Paystack payment whose reference is not an order is an ad payment.
 	orderHandler.WithFallbackConfirmer(promotionService)
 	// ...or a trust link payment.

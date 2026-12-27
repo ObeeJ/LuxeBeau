@@ -11,13 +11,14 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
 import { getFriendlyErrorMessage } from "@/lib/errors";
-import { formatLagosDateTime } from "@/lib/format";
+import { formatLagosDateTime, formatNaira } from "@/lib/format";
 import { useAuth } from "@/lib/store";
 import { useWallet } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import {
   AD_TARGETS,
   FALLBACK_PLANS,
+  adPlanIdSchema,
   adStatusInfo,
   canPayFromWallet,
   createAd,
@@ -25,7 +26,10 @@ import {
   durationLabel,
   fetchMyAds,
   formatKobo,
+  perDayNaira,
   planLabel,
+  savingPercent,
+  useAdOffer,
   useAdPricing,
   useMyAds,
   usePayAdWithWallet,
@@ -86,16 +90,17 @@ const EMPTY_DRAFT: AdDraft = {
   plan: "30_days",
 };
 
-export function Promote() {
+export function Promote({ startPlan }: { startPlan?: string }) {
   const user = useAuth(s => s.user);
   const qc = useQueryClient();
   const enabled = Boolean(user);
   const pricing = useAdPricing();
+  const offer = useAdOffer();
   const wallet = useWallet(enabled);
   const myAds = useMyAds(enabled);
   const payWallet = usePayAdWithWallet();
 
-  const [draft, setDraft] = useState<AdDraft>(EMPTY_DRAFT);
+  const [draft, setDraft] = useState<AdDraft>(() => ({ ...EMPTY_DRAFT, plan: adPlanIdSchema.safeParse(startPlan).data ?? EMPTY_DRAFT.plan }));
   const [errors, setErrors] = useState<ReturnType<typeof validateDraft>>({});
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState<"" | "wallet" | "card" | string>("");
@@ -108,6 +113,29 @@ export function Promote() {
   const balance = wallet.data?.balanceKobo;
   const walletOk = canPayFromWallet(balance, plan.amountKobo);
   const set = <K extends keyof AdDraft>(k: K, v: AdDraft[K]) => setDraft(d => ({ ...d, [k]: v }));
+
+  /* Free launch week: the only ad there is until paid plans open. */
+  const free = offer.data?.paidOpen === false;
+  const launchAd = (myAds.data ?? []).find(a => a.plan === "launch");
+  const startFree = async () => {
+    const free = { ...draft, plan: "launch" as const };
+    const found = validateDraft(free);
+    setErrors(found);
+    if (Object.keys(found).length > 0) return setNotice({ kind: "error", text: "Check the highlighted fields and try again." });
+    setNotice(null);
+    setBusy("free");
+    try {
+      await createAd(free);
+      setDraft(EMPTY_DRAFT);
+      setNotice({ kind: "success", text: "You're on the home page. Now share your link so your own customers see it too." });
+    } catch (e) {
+      setNotice({ kind: "error", text: getFriendlyErrorMessage(e, "We couldn't start your free week. Please try again.") });
+    } finally {
+      setBusy("");
+      qc.invalidateQueries({ queryKey: ["me", "ads"] });
+      qc.invalidateQueries({ queryKey: ["ads", "offer"] });
+    }
+  };
 
   const ensureAd = async (): Promise<MyAd | null> => {
     const found = validateDraft(draft);
@@ -222,12 +250,30 @@ export function Promote() {
 
   return (
     <div className="space-y-5">
-      <Panel title="Promote your business" aria-label="Promote">
-        <p className="-mt-2 mb-5 max-w-prose text-[14px] text-muted">
-          Feature your storefront, a product or your services on the LuxeBeau home page. Pick a plan, add your details and pay. Your ad goes live as soon as payment clears.
-        </p>
+      {offer.isLoading ? (
+        <Skeleton className="h-64 w-full rounded-[28px]" />
+      ) : offer.isError ? (
+        <LoadError onRetry={() => offer.refetch()} message="We couldn't load what's on offer." />
+      ) : (
+      <Panel title={free ? "Your free week on the home page" : "Promote your business"} aria-label="Promote">
+        {free ? (
+          <p className="-mt-2 max-w-prose text-[14px] text-muted">
+            {launchAd?.status === "active"
+              ? "Your free week is running. The more people you send, the more shoppers see you. Copy your link below and share it."
+              : launchAd
+              ? "You've had your free week. Paid ads aren't open yet; we'll open them when enough people visit to make them worth it."
+              : offer.data!.left === 0
+                ? "All the free weeks have been taken. Paid ads aren't open yet; we'll open them when enough people visit to make them worth it."
+                : `We're new, so your first ${offer.data!.days} days in the spotlight are on us. ${offer.data!.left} of ${offer.data!.spots} places left, one per business. In return, please share your LuxeBeau link with your customers.`}
+          </p>
+        ) : (
+          <p className="-mt-2 mb-5 max-w-prose text-[14px] text-muted">
+            Feature your storefront, a product or your services on the LuxeBeau home page. Pick a plan, add your details and pay. Your ad goes live as soon as payment clears.
+          </p>
+        )}
 
-        {pricing.isLoading ? (
+        {!free && (
+          pricing.isLoading ? (
           <div className="grid gap-3 sm:grid-cols-3">
             {[0, 1, 2].map(i => <Skeleton key={i} className="h-32 w-full rounded-[20px]" />)}
           </div>
@@ -258,7 +304,9 @@ export function Promote() {
                       {selected && <Check className="h-4 w-4 text-brand" aria-hidden />}
                     </span>
                     <span className="text-[24px] font-bold tabular-nums tracking-[-0.03em]">{formatKobo(p.amountKobo)}</span>
-                    {p.tag && <span className="text-[12px] text-muted">{p.tag}</span>}
+                    <span className="text-[12px] text-muted">
+                      {formatNaira(perDayNaira(p))} a day{savingPercent(p, plans) > 0 && `, ${savingPercent(p, plans)}% less per day`}
+                    </span>
                   </label>
                 );
               })}
@@ -267,8 +315,11 @@ export function Promote() {
               <p className="mt-2 text-[12px] text-muted">We couldn&apos;t load live prices, so these are our standard rates. You will see the exact amount before paying.</p>
             )}
           </fieldset>
+        )
         )}
 
+        {(!free || (!launchAd && offer.data!.left > 0)) && (
+        <>
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
           <form noValidate onSubmit={e => e.preventDefault()} className="grid gap-4" aria-label="Ad details">
             <div>
@@ -313,6 +364,16 @@ export function Promote() {
           <AdPreview draft={draft} />
         </div>
 
+        {free ? (
+          <div className="mt-6 border-t border-hairline pt-5">
+            <Button size="lg" onClick={startFree} disabled={working}>
+              {busy === "free" && <Loader2 className="animate-spin" aria-hidden />}
+              Start my free week
+            </Button>
+            <p className="mt-2 text-[12px] text-muted">Free. We never ask for a card, and it stops by itself.</p>
+          </div>
+        ) : (
+        <>
         <div className="mt-6 flex flex-col gap-3 border-t border-hairline pt-5 sm:flex-row sm:items-center">
           <Button size="lg" onClick={() => run("wallet")} disabled={working || !walletOk} aria-describedby={fieldId("wallet-note")}>
             {busy === "wallet" && <Loader2 className="animate-spin" aria-hidden />}
@@ -330,6 +391,10 @@ export function Promote() {
               ? `Your wallet is ${formatKobo(walletShortfallKobo(balance, plan.amountKobo))} short for this plan. Pay with card or choose a cheaper plan.`
               : "Wallet payment is instant."}
         </p>
+        </>
+        )}
+        </>
+        )}
 
         <div aria-live="polite" role="status" className="mt-4 empty:hidden">
           {notice && (
@@ -346,6 +411,7 @@ export function Promote() {
           )}
         </div>
       </Panel>
+      )}
 
       <Panel title="My ads" aria-label="My ads">
         {myAds.isLoading ? (
@@ -361,6 +427,7 @@ export function Promote() {
                 key={ad.id}
                 ad={ad}
                 busy={busy === ad.id || busy === "verify"}
+                payable={!free}
                 walletOk={canPayFromWallet(balance, ad.amount_kobo)}
                 onWallet={() => payExisting(ad, "wallet")}
                 onCard={() => payExisting(ad, "card")}
@@ -401,7 +468,18 @@ function AdPreview({ draft }: { draft: AdDraft }) {
   );
 }
 
-function AdRow({ ad, busy, walletOk, onWallet, onCard }: { ad: MyAd; busy: boolean; walletOk: boolean; onWallet: () => void; onCard: () => void }) {
+/* Copies the page the ad leads to, for the seller to send to their own customers. */
+function ShareLink({ path }: { path: string }) {
+  const [done, setDone] = useState<"" | "copied" | "failed">("");
+  const copy = () => navigator.clipboard.writeText(window.location.origin + path).then(() => setDone("copied"), () => setDone("failed"));
+  return (
+    <Button size="sm" variant="outline" onClick={copy}>
+      <span aria-live="polite">{done === "copied" ? "Link copied" : done === "failed" ? "Couldn't copy" : "Copy my link"}</span>
+    </Button>
+  );
+}
+
+function AdRow({ ad, busy, payable, walletOk, onWallet, onCard }: { ad: MyAd; busy: boolean; payable: boolean; walletOk: boolean; onWallet: () => void; onCard: () => void }) {
   const info = adStatusInfo(ad.status);
   return (
     <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:gap-4">
@@ -415,7 +493,7 @@ function AdRow({ ad, busy, walletOk, onWallet, onCard }: { ad: MyAd; busy: boole
           <span className="sr-only">{info.label}</span>
         </div>
         <p className="mt-0.5 text-[12px] text-muted">
-          {planLabel(ad.plan)} · {formatKobo(ad.amount_kobo)} · {info.label}
+          {planLabel(ad.plan)}{ad.amount_kobo > 0 && ` · ${formatKobo(ad.amount_kobo)}`} · {info.label}
           {ad.status !== "pending" && ad.starts_at && ad.expires_at
             ? ` · ${formatLagosDateTime(ad.starts_at)} to ${formatLagosDateTime(ad.expires_at)}`
             : ""}
@@ -424,7 +502,8 @@ function AdRow({ ad, busy, walletOk, onWallet, onCard }: { ad: MyAd; busy: boole
           {ad.clicks_count.toLocaleString("en-NG")} clicks · {ad.impressions_count.toLocaleString("en-NG")} views
         </p>
       </div>
-      {ad.status === "pending" && (
+      {ad.status === "active" && ad.link_url.startsWith("/") && <ShareLink path={ad.link_url} />}
+      {payable && ad.status === "pending" && (
         <div className="flex flex-wrap gap-2">
           <Button size="sm" onClick={onWallet} disabled={busy || !walletOk} title={walletOk ? undefined : "Your wallet balance is too low"}>
             Pay now from wallet

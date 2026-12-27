@@ -93,6 +93,7 @@ export function adStatusBadge(ad: Pick<AdminAd, "status" | "paid_at">): { label:
 export function planLabel(plan: string): string {
   if (plan === "7_days") return "7 days";
   if (plan === "30_days") return "30 days";
+  if (plan === "launch") return "Free launch week";
   if (plan === "annual") return "Annual";
   return plan || "Unknown";
 }

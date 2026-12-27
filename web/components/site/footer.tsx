@@ -16,6 +16,7 @@ const columns = [
       { label: "Sell on LuxeBeau", href: "/partnership/seller" },
       { label: "Join as an artisan", href: "/partnership/artisan" },
       { label: "Brand partnerships", href: "/partnership/seller#brands" },
+      { label: "Feature your brand", href: "/advertise" },
     ],
   },
   {

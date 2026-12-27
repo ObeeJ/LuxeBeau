@@ -1,11 +1,11 @@
 import {
-  FALLBACK_PLANS, adStatusInfo, canPayFromWallet, createAdResponseSchema, draftSignature, durationLabel,
+  FALLBACK_PLANS, perDayNaira, savingPercent, adStatusInfo, canPayFromWallet, createAdResponseSchema, draftSignature, durationLabel,
   formatKobo, isSafeImageUrl, isSafeLinkUrl, myAdsResponseSchema, pricingResponseSchema, toCreateBody,
   validateDraft, waitUntilActive, walletShortfallKobo, type AdDraft, type MyAd,
 } from "./ads";
 
 const draft: AdDraft = { type: "storefront", targetId: " shop ", title: " Hi ", tagline: "", imageUrl: "https://x.test/a.png", linkUrl: "", plan: "30_days" };
-const ad = (o: Partial<MyAd>): MyAd => ({ id: "a1", type: "product", title: "t", image_url: "", plan: "7_days", amount_kobo: 500000, status: "pending", clicks_count: 0, impressions_count: 0, ...o });
+const ad = (o: Partial<MyAd>): MyAd => ({ id: "a1", type: "product", title: "t", image_url: "", link_url: "", plan: "7_days", amount_kobo: 500000, status: "pending", clicks_count: 0, impressions_count: 0, ...o });
 
 describe("ads pure logic", () => {
   it("formats kobo as naira", () => {
@@ -59,5 +59,15 @@ describe("ads pure logic", () => {
     await expect(waitUntilActive(read, "a1", { tries: 5, sleep: async () => {} })).resolves.toBe(true);
     expect(read).toHaveBeenCalledTimes(3);
     await expect(waitUntilActive(async () => [ad({})], "a1", { tries: 2, sleep: async () => {} })).resolves.toBe(false);
+  });
+});
+
+describe("plan arithmetic", () => {
+  const [week, month, year] = FALLBACK_PLANS;
+  it("works out the price of a day", () => {
+    expect([week, month, year].map(perDayNaira)).toEqual([714, 500, 329]);
+  });
+  it("compares every plan with the weekly one", () => {
+    expect([week, month, year].map(p => savingPercent(p, FALLBACK_PLANS))).toEqual([0, 30, 54]);
   });
 });

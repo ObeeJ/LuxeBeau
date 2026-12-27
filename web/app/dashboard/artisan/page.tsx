@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { BadgeCheck } from "@/components/icons";
 import { Figures, PageHeader, Panel, RecordList, Tabs } from "@/components/dashboard/widgets";
 import { BookingRow } from "@/components/dashboard/booking-row";
@@ -25,7 +25,17 @@ import { useNow } from "@/lib/use-now";
 
 type Tab = "bookings" | "services" | "availability" | "storefront" | "promote" | "earnings" | "withdraw" | "verification";
 
-export default function ArtisanDashboard() {
+/* A link such as ?tab=promote&plan=7_days opens that tab with the plan chosen. */
+export default function ArtisanDashboardPage() {
+  return (
+    <Suspense fallback={<Skeleton className="h-64 w-full rounded-[28px] bg-surface" />}>
+      <ArtisanDashboard />
+    </Suspense>
+  );
+}
+
+function ArtisanDashboard() {
+  const link = useSearchParams();
   const router = useRouter();
   const user = useAuth(s => s.user);
   const status = useAuth(s => s.status);
@@ -36,7 +46,7 @@ export default function ArtisanDashboard() {
   const bookings = useMyBookings(enabled);
   const wallet = useWallet(enabled);
   const now = useNow();
-  const [tab, setTab] = useState<Tab>("bookings");
+  const [tab, setTab] = useState<Tab>(() => (link.get("tab") === "promote" ? "promote" : "bookings"));
 
   /* Non-artisans are sent to onboarding. */
   useEffect(() => {
@@ -116,7 +126,7 @@ export default function ArtisanDashboard() {
         <StorefrontEditor role="artisan" hasItems={Boolean(artisan?.services && artisan.services.length > 0)} />
       )}
 
-      {tab === "promote" && <Promote />}
+      {tab === "promote" && <Promote startPlan={link.get("plan") ?? undefined} />}
       {tab === "earnings" && <Earnings onWithdraw={() => setTab("withdraw")} />}
       {tab === "withdraw" && <Withdraw onVerify={() => setTab("verification")} />}
 

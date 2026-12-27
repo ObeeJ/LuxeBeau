@@ -11,6 +11,7 @@ they can never touch real customers, money or email.
 | `journeys.cjs` | Join, shop, pay, ship, review, book, approve, sell, chat, withdraw, reset, all by clicking |
 | `lifecycle.cjs` | One story on an **empty** shop: apply, approve, sell, pay, ship, dispute, refund, advertise, suspend, withdraw, book, review, chat; then every kobo is accounted for |
 | `roles.cjs` | Every route tried as guest, buyer, seller, artisan and admin, and what each one sees on every private page |
+| `launch.cjs` | The free launch week: offer, claim, home page, one each, honest view and tap counts |
 | `session.cjs` | Staying signed in: slow networks, expired passes, several tabs |
 | `crowd.cjs` | 9 customers, 9 sellers, 9 artisans and 9 admins at the same time |
 
@@ -26,6 +27,7 @@ Run one at a time, for example `node e2e/api.cjs`. They need:
 - `E2E_SITE`, `E2E_API`, `E2E_PAY`, `E2E_MAIL_DIR`, `E2E_PASSWORD`, `PLAYWRIGHT`
 
 `lifecycle.cjs` and `roles.cjs` need an empty database: start the API on a new one
-and name it in `E2E_DB_NAME`.
+and name it in `E2E_DB_NAME`. Every script except `launch.cjs` needs the API started
+with `ADS_PAID_OPEN=true`, because they buy adverts; `launch.cjs` needs it unset.
 
 Use a production build (`next build && next start`) for `crowd.cjs`.

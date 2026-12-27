@@ -51,6 +51,9 @@ var (
 	ErrInvalidStatus       = errors.New("invalid status")
 	ErrBadAdLink           = errors.New("ads can only link to pages on LuxeBeau and use a secure image")
 	ErrNotApproved         = errors.New("your account must be approved before you can run ads")
+	ErrPaidClosed          = errors.New("paid ads are not open yet")
+	ErrLaunchUsed          = errors.New("you have already had your free launch week")
+	ErrLaunchFull          = errors.New("all the free launch weeks have been taken")
 	ErrAdTooLong           = errors.New("shorten the ad's title or text and try again")
 )
 
@@ -89,9 +92,10 @@ func creditPlatform(tx *gorm.DB, amount int64) error {
 }
 
 type Service struct {
-	repo   domain.PromotionRepository
-	db     *gorm.DB
-	logger *slog.Logger
+	repo       domain.PromotionRepository
+	db         *gorm.DB
+	logger     *slog.Logger
+	launchOnly bool
 }
 
 func NewService(repo domain.PromotionRepository, logger *slog.Logger) *Service {
@@ -112,6 +116,8 @@ func NewServiceWithDB(repo domain.PromotionRepository, db *gorm.DB, logger *slog
 // CalculatePlan returns the Kobo amount and time duration for the chosen plan.
 func (s *Service) CalculatePlan(plan domain.PromotionPlan) (int64, time.Duration, error) {
 	switch plan {
+	case domain.PlanLaunch:
+		return 0, domain.LaunchDays * 24 * time.Hour, nil
 	case domain.Plan7Days:
 		return domain.AdPrice7DaysKobo, 7 * 24 * time.Hour, nil
 	case domain.Plan30Days:
@@ -172,6 +178,14 @@ func (s *Service) CreatePromotion(ctx context.Context, merchantID string, input 
 		}
 	}
 
+	launch := input.Plan == domain.PlanLaunch
+	if s.launchOnly != launch {
+		if launch {
+			return nil, ErrLaunchFull
+		}
+		return nil, ErrPaidClosed
+	}
+
 	ad := &domain.FeaturedAd{
 		ID:          uuid.New().String(),
 		MerchantID:  merchantID,
@@ -192,12 +206,73 @@ func (s *Service) CreatePromotion(ctx context.Context, merchantID string, input 
 		UpdatedAt:   now,
 	}
 
+	if launch {
+		if err := s.claimLaunchSpot(ctx, ad); err != nil {
+			return nil, err
+		}
+		return ad, nil
+	}
+
 	if err := s.repo.Create(ctx, ad); err != nil {
 		s.logger.Error("failed to create featured ad", slog.Any("error", err))
 		return nil, err
 	}
 
 	return ad, nil
+}
+
+// SetLaunchOnly offers only the free launch week. Paid plans stay closed until
+// the home page has enough visitors to be worth paying for (ADS_PAID_OPEN=true).
+func (s *Service) SetLaunchOnly(on bool) { s.launchOnly = on }
+
+// LaunchOffer reports whether only the free week is on offer and how many are left.
+func (s *Service) LaunchOffer(ctx context.Context) (launchOnly bool, left int64, err error) {
+	if !s.launchOnly || s.db == nil {
+		return s.launchOnly, 0, nil
+	}
+	var used int64
+	if err := s.db.WithContext(ctx).Model(&domain.FeaturedAd{}).Where("plan = ?", domain.PlanLaunch).Count(&used).Error; err != nil {
+		return true, 0, err
+	}
+	return true, max(0, domain.LaunchSpots-used), nil
+}
+
+// launchLock is an arbitrary number that names the launch-offer queue in PostgreSQL.
+const launchLock = 7305510
+
+// claimLaunchSpot puts a free ad live: one per partner, LaunchSpots in all. Claims
+// queue behind one lock so people clicking together cannot take an extra spot.
+func (s *Service) claimLaunchSpot(ctx context.Context, ad *domain.FeaturedAd) error {
+	if s.db == nil {
+		return errors.New("database connection not available")
+	}
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if tx.Name() == "postgres" {
+			if err := tx.Exec("SELECT pg_advisory_xact_lock(?)", launchLock).Error; err != nil {
+				return fmt.Errorf("queue for launch spot: %w", err)
+			}
+		}
+		var mine, all int64
+		launched := func() *gorm.DB { return tx.Model(&domain.FeaturedAd{}).Where("plan = ?", domain.PlanLaunch) }
+		if err := launched().Where("merchant_id = ?", ad.MerchantID).Count(&mine).Error; err != nil {
+			return fmt.Errorf("count own launch ads: %w", err)
+		}
+		if mine > 0 {
+			return ErrLaunchUsed
+		}
+		if err := launched().Count(&all).Error; err != nil {
+			return fmt.Errorf("count launch ads: %w", err)
+		}
+		if all >= domain.LaunchSpots {
+			return ErrLaunchFull
+		}
+		now := ad.StartsAt
+		ad.Status, ad.PaidAt, ad.PaymentMethod = domain.PromotionStatusActive, &now, "launch offer"
+		if err := tx.Create(ad).Error; err != nil {
+			return fmt.Errorf("save launch ad: %w", err)
+		}
+		return nil
+	})
 }
 
 // PayWithWallet debits the merchant's wallet atomically, credits the platform wallet,

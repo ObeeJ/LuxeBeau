@@ -39,12 +39,11 @@ func (h *Handler) ListActive(c *gin.Context) {
 		return
 	}
 
-	// Trigger impressions asynchronously
-	go func(items []domain.FeaturedAd) {
-		for _, ad := range items {
-			_ = h.service.RecordImpression(context.Background(), ad.ID)
-		}
-	}(ads)
+	// A visitor sees the first ad; the others wait behind the dots. Only the one
+	// on show counts as viewed, because sellers judge the price by this number.
+	if len(ads) > 0 {
+		go func(id string) { _ = h.service.RecordImpression(context.Background(), id) }(ads[0].ID)
+	}
 
 	response.OK(c, gin.H{"ads": ads})
 }
@@ -78,7 +77,7 @@ func (h *Handler) CreatePromotion(c *gin.Context) {
 	ad, err := h.service.CreatePromotion(c.Request.Context(), merchantID, input)
 	if err != nil {
 		h.logger.Warn("create promotion failed", slog.Any("error", err))
-		if errors.Is(err, ErrNotApproved) {
+		if errors.Is(err, ErrNotApproved) || errors.Is(err, ErrPaidClosed) || errors.Is(err, ErrLaunchUsed) || errors.Is(err, ErrLaunchFull) {
 			h.respondAdError(c, "create promotion", "", err)
 			return
 		}
@@ -123,6 +122,12 @@ func (h *Handler) respondAdError(c *gin.Context, action, adID string, err error)
 		response.Fail(c, http.StatusPaymentRequired, "INSUFFICIENT_BALANCE", "Your wallet balance is too low to pay for this ad.")
 	case errors.Is(err, ErrNotApproved):
 		response.Fail(c, http.StatusForbidden, "NOT_APPROVED", "Your account must be approved before you can run ads.")
+	case errors.Is(err, ErrPaidClosed):
+		response.Conflict(c, "Paid ads aren't open yet.")
+	case errors.Is(err, ErrLaunchUsed):
+		response.Conflict(c, "You've already had your free week.")
+	case errors.Is(err, ErrLaunchFull):
+		response.Conflict(c, "All the free weeks have been taken.")
 	case errors.Is(err, ErrAdNotPayable):
 		response.Conflict(c, "This ad can no longer be paid for.")
 	case errors.Is(err, ErrAdNotPaid):
@@ -156,29 +161,37 @@ func (h *Handler) ListMyPromotions(c *gin.Context) {
 
 // PricingInfo: GET /api/v1/featured-ads/pricing (Public)
 func (h *Handler) PricingInfo(c *gin.Context) {
+	launchOnly, left, err := h.service.LaunchOffer(c.Request.Context())
+	if err != nil {
+		h.logger.Error("launch offer failed", slog.Any("error", err))
+		response.InternalError(c, "We couldn't load ad plans.")
+		return
+	}
 	response.OK(c, gin.H{
+		"paid_open": !launchOnly,
+		"launch":    gin.H{"days": domain.LaunchDays, "spots": domain.LaunchSpots, "left": left},
 		"pricing": gin.H{
 			"7_days": gin.H{
 				"amount_kobo": domain.AdPrice7DaysKobo,
 				"amount_ngn":  5000,
 				"days":        7,
-				"daily_rate":  714.28,
-				"tag":         "Starter Boost",
+				"daily_rate":  714.29,
+				"tag":         "One week",
 			},
 			"30_days": gin.H{
 				"amount_kobo": domain.AdPrice30DaysKobo,
 				"amount_ngn":  15000,
 				"days":        30,
 				"daily_rate":  500.00,
-				"tag":         "Most Popular (Save 25%)",
+				"tag":         "One month",
 			},
 			"annual": gin.H{
 				"amount_kobo": domain.AdPriceAnnualKobo,
 				"amount_ngn":  120000,
 				"days":        365,
-				"daily_rate":  328.76,
+				"daily_rate":  328.77,
 				"monthly_eq":  10000,
-				"tag":         "Best Value (4 Months Free · 33% Off)",
+				"tag":         "One year",
 			},
 		},
 	})

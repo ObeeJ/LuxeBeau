@@ -5,9 +5,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   BadgeCheck,
-  Check,
   CheckCircle2,
-  CircleHelp,
   Naira,
   ShieldCheck,
   Sparkles,
@@ -15,14 +13,6 @@ import {
 import { useFeaturedAds, useRecordAdClick } from "@/lib/queries";
 import { type FeaturedAd } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 
 /* Shown while nobody has booked the spotlight: an open invitation, never a
    made-up brand. */
@@ -51,7 +41,6 @@ export function FeaturedSpotlight() {
 
   const ads = adsData && adsData.length > 0 ? adsData : [OPEN_SPOT];
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [billingCycle, setBillingCycle] = useState<"monthly" | "annual">("annual");
 
   const activeAd = ads[currentIndex] || ads[0];
 
@@ -179,7 +168,7 @@ export function FeaturedSpotlight() {
             </span>
           </div>
 
-          {/* Action Row: Primary Conversion CTA + Shopify-style Pricing Modal */}
+          {/* Action row */}
           <div className="flex flex-wrap items-center justify-between gap-4 pt-1.5">
             <Link
               href={activeAd.link_url}
@@ -190,274 +179,13 @@ export function FeaturedSpotlight() {
               <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
 
-            {/* LuxeBeau Design System: Pricing & Market Benchmark Dialog */}
-            <Dialog>
-              <DialogTrigger asChild>
-                <button
-                  type="button"
-                  className="lb-press inline-flex h-13 items-center gap-2 rounded-full border border-hairline bg-surface px-6 text-[14px] font-semibold text-ink shadow-pill hover:bg-canvas transition-colors duration-150 cursor-pointer"
-                >
-                  <CircleHelp className="h-4 w-4 text-brand" aria-hidden />
-                  <span>Feature your brand</span>
-                  <span className="text-[12px] font-semibold text-brand">From ₦5k/wk</span>
-                </button>
-              </DialogTrigger>
-
-              <DialogContent className="w-[94vw] sm:max-w-4xl lg:max-w-5xl max-h-[90vh] overflow-y-auto rounded-[32px] bg-surface p-6 sm:p-9 shadow-float border border-hairline">
-                <DialogHeader className="text-center sm:text-left space-y-1.5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-brand">
-                      Spotlight Advertising
-                    </span>
-                  </div>
-                  <DialogTitle className="text-[26px] sm:text-[32px] font-black tracking-[-0.03em] text-ink leading-tight">
-                    Promote Your Brand Beneath the Hero
-                  </DialogTitle>
-                  <DialogDescription className="text-[14px] text-muted max-w-2xl leading-relaxed">
-                    Reach verified Nigerian luxury beauty buyers with permanent homepage hero placement and built-in escrow checkout.
-                  </DialogDescription>
-                </DialogHeader>
-
-                {/* Billing Cycle Segmented Control: Matching Landing Page Filter Aesthetic */}
-                <div className="mt-6 flex items-center justify-center">
-                  <div className="inline-flex items-center rounded-full bg-canvas p-1 border border-hairline">
-                    <button
-                      type="button"
-                      onClick={() => setBillingCycle("monthly")}
-                      className={cn(
-                        "rounded-full px-5 py-2 text-[13px] font-semibold transition-all duration-200 cursor-pointer",
-                        billingCycle === "monthly"
-                          ? "bg-brand text-surface shadow-glow"
-                          : "text-muted hover:text-ink"
-                      )}
-                    >
-                      Standard Billing
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setBillingCycle("annual")}
-                      className={cn(
-                        "inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-[13px] font-semibold transition-all duration-200 cursor-pointer",
-                        billingCycle === "annual"
-                          ? "bg-brand text-surface shadow-glow"
-                          : "text-muted hover:text-ink"
-                      )}
-                    >
-                      <span>Annual Commitment</span>
-                      <span
-                        className={cn(
-                          "rounded-full px-2 py-0.5 text-[10px] font-bold",
-                          billingCycle === "annual"
-                            ? "bg-surface/20 text-surface"
-                            : "bg-brand-wash text-brand"
-                        )}
-                      >
-                        Save 33% · 4 Mos Free
-                      </span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* 3-Tier Grid Layout: Responsive, Single Brand Color Only */}
-                <div className="mt-7 grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
-                  {/* Tier 1: Starter Boost */}
-                  <div className="min-w-0 flex flex-col justify-between rounded-[28px] border border-hairline bg-canvas p-6 transition-all hover:border-brand/40 hover:bg-surface">
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="shrink-0 rounded-full bg-surface border border-hairline px-3 py-1 text-[11px] font-bold text-muted">
-                          7-Day Sprint
-                        </span>
-                        <span className="text-[11px] font-semibold text-muted">
-                          Trial Tier
-                        </span>
-                      </div>
-
-                      <h4 className="mt-3 text-[20px] font-extrabold tracking-tight text-ink">
-                        Starter Boost
-                      </h4>
-
-                      <div className="mt-3 flex items-baseline gap-1.5 flex-wrap">
-                        <span className="text-[34px] font-black tracking-tight text-ink">₦5,000</span>
-                        <span className="text-[13px] font-medium text-muted">/ sprint</span>
-                      </div>
-                      <p className="mt-0.5 text-[12px] font-semibold text-brand">~₦714 per day</p>
-
-                      <p className="mt-3 text-[13px] leading-relaxed text-muted">
-                        Ideal for testing new product launches, flash weekend sales, and early traction.
-                      </p>
-
-                      <ul className="mt-5 space-y-2.5 border-t border-hairline/80 pt-4 text-[12px] text-ink">
-                        <li className="flex items-center gap-2">
-                          <Check className="h-4 w-4 text-brand shrink-0" /> Fixed homepage hero placement
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Check className="h-4 w-4 text-brand shrink-0" /> Verified Merchant badge
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Check className="h-4 w-4 text-brand shrink-0" /> Direct checkout or booking link
-                        </li>
-                      </ul>
-                    </div>
-
-                    <Link
-                      href="/partnership/seller?plan=7_days"
-                      className="lb-press mt-6 inline-flex h-11 w-full items-center justify-center rounded-full border border-hairline bg-surface text-[13px] font-semibold text-ink shadow-sm hover:bg-canvas transition-colors"
-                    >
-                      Select Starter
-                    </Link>
-                  </div>
-
-                  {/* Tier 2: Monthly Growth (Featured Brand Highlight) */}
-                  <div className="min-w-0 flex flex-col justify-between rounded-[28px] border-2 border-brand bg-brand-wash/20 p-6 shadow-soft transition-all">
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="shrink-0 rounded-full bg-surface border border-brand/30 px-3 py-1 text-[11px] font-bold text-brand">
-                          30-Day Pass
-                        </span>
-                        <span className="rounded-full bg-brand px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-surface shadow-sm">
-                          Most Popular
-                        </span>
-                      </div>
-
-                      <h4 className="mt-3 text-[20px] font-extrabold tracking-tight text-ink">
-                        Monthly Growth
-                      </h4>
-
-                      <div className="mt-3 flex items-baseline gap-1.5 flex-wrap">
-                        <span className="text-[34px] font-black tracking-tight text-brand">₦15,000</span>
-                        <span className="text-[13px] font-medium text-muted">/ month</span>
-                      </div>
-                      <p className="mt-0.5 text-[12px] font-semibold text-brand">₦500/day · Saves 25% vs weekly</p>
-
-                      <p className="mt-3 text-[13px] leading-relaxed text-muted">
-                        Full month continuous visibility for established sellers and active beauty salons.
-                      </p>
-
-                      <ul className="mt-5 space-y-2.5 border-t border-hairline/80 pt-4 text-[12px] text-ink">
-                        <li className="flex items-center gap-2">
-                          <Check className="h-4 w-4 text-brand shrink-0" /> 30 days continuous hero spot
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Check className="h-4 w-4 text-brand shrink-0" /> Saves ₦5,000 vs weekly renewal
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Check className="h-4 w-4 text-brand shrink-0" /> Real-time click & impression metrics
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Check className="h-4 w-4 text-brand shrink-0" /> Priority catalog indexing
-                        </li>
-                      </ul>
-                    </div>
-
-                    <Link
-                      href="/partnership/seller?plan=30_days"
-                      className="lb-press mt-6 inline-flex h-11 w-full items-center justify-center rounded-full bg-brand text-[13px] font-semibold text-surface shadow-glow hover:bg-brand-deep transition-all"
-                    >
-                      Select Monthly Growth
-                    </Link>
-                  </div>
-
-                  {/* Tier 3: Annual Flagship (Pure LuxeBeau Brand Palette - No Amber/Yellow) */}
-                  <div className="min-w-0 flex flex-col justify-between rounded-[28px] border border-hairline bg-canvas p-6 transition-all hover:border-brand/40 hover:bg-surface">
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="shrink-0 rounded-full bg-surface border border-hairline px-3 py-1 text-[11px] font-bold text-muted">
-                          365-Day Flagship
-                        </span>
-                        <span className="rounded-full bg-brand-wash px-2.5 py-0.5 text-[10px] font-bold text-brand">
-                          Save 33%
-                        </span>
-                      </div>
-
-                      <h4 className="mt-3 text-[20px] font-extrabold tracking-tight text-ink">
-                        Annual Partnership
-                      </h4>
-
-                      <div className="mt-3 flex items-baseline gap-1.5 flex-wrap">
-                        <span className="text-[34px] font-black tracking-tight text-ink">
-                          {billingCycle === "annual" ? "₦10,000" : "₦120,000"}
-                        </span>
-                        <span className="text-[13px] font-medium text-muted">
-                          {billingCycle === "annual" ? "/ mo" : "/ year"}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-[12px] font-semibold text-brand">
-                        {billingCycle === "annual"
-                          ? "~₦328/day · Billed annually at ₦120,000"
-                          : "~₦328/day · 4 Months completely free"}
-                      </p>
-
-                      <p className="mt-3 text-[13px] leading-relaxed text-muted">
-                        Year-round dominant presence for flagship beauty houses seeking continuous market leadership.
-                      </p>
-
-                      <ul className="mt-5 space-y-2.5 border-t border-hairline/80 pt-4 text-[12px] text-ink">
-                        <li className="flex items-center gap-2">
-                          <Check className="h-4 w-4 text-brand shrink-0" /> 365 days permanent hero banner
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Check className="h-4 w-4 text-brand shrink-0" /> Saves ₦60,000 every year
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Check className="h-4 w-4 text-brand shrink-0" /> Guaranteed premier badge tier
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Check className="h-4 w-4 text-brand shrink-0" /> Dedicated account manager support
-                        </li>
-                      </ul>
-                    </div>
-
-                    <Link
-                      href="/partnership/seller?plan=annual"
-                      className="lb-press mt-6 inline-flex h-11 w-full items-center justify-center rounded-full border border-brand/50 bg-brand-wash/30 text-[13px] font-semibold text-brand shadow-sm hover:bg-brand-wash transition-colors"
-                    >
-                      Select Annual Partnership
-                    </Link>
-                  </div>
-                </div>
-
-                {/* Market Benchmark: Matching EscrowStrip Design Language */}
-                <div className="mt-8 rounded-[24px] bg-canvas p-5 sm:p-6 border border-hairline">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-brand">
-                      Market Benchmark
-                    </span>
-                  </div>
-                  <h4 className="mt-1 text-[16px] font-extrabold tracking-tight text-ink">
-                    Why LuxeBeau Spotlight delivers superior return on ad spend
-                  </h4>
-                  <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-3 text-[12px]">
-                    <div className="rounded-2xl bg-surface p-4 border border-hairline shadow-sm">
-                      <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-muted">
-                        Meta / Instagram Ads
-                      </p>
-                      <p className="mt-1 text-[14px] font-bold text-ink">₦4,500 – ₦15,000 / day</p>
-                      <p className="mt-1.5 text-muted leading-relaxed">
-                        High bounce rates, unverified traffic, and zero purchase escrow guarantee.
-                      </p>
-                    </div>
-                    <div className="rounded-2xl bg-surface p-4 border border-hairline shadow-sm">
-                      <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-muted">
-                        Influencer Collaboration
-                      </p>
-                      <p className="mt-1 text-[14px] font-bold text-ink">₦30,000 – ₦100,000+</p>
-                      <p className="mt-1.5 text-muted leading-relaxed">
-                        Single 24-hr disappearing story with no lasting presence or buyer search indexing.
-                      </p>
-                    </div>
-                    <div className="rounded-2xl bg-brand-wash/30 p-4 border-2 border-brand shadow-sm">
-                      <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-brand">
-                        LuxeBeau Hero Spotlight
-                      </p>
-                      <p className="mt-1 text-[14px] font-bold text-brand">From ~₦328 / day</p>
-                      <p className="mt-1.5 text-ink/90 font-medium leading-relaxed">
-                        100% targeted luxury beauty buyers, continuous visibility, and built-in escrow checkout.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </DialogContent>
-            </Dialog>
+            <Link
+              href="/advertise"
+              className="lb-press inline-flex h-13 items-center gap-2 rounded-full border border-hairline bg-surface px-6 text-[14px] font-semibold text-ink shadow-pill hover:bg-canvas transition-colors duration-150"
+            >
+              <Sparkles className="h-4 w-4 text-brand" aria-hidden />
+              Feature your brand
+            </Link>
           </div>
         </div>
       </div>

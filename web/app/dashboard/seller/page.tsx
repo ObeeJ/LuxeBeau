@@ -2,8 +2,9 @@
 
 import { BusinessProfile } from "@/components/dashboard/business-profile";
 import { brandSlug } from "@/lib/slug";
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Plus, X } from "@/components/icons";
 import { Figures, PageHeader, Panel, RecordList, StatusPill, Table, Tabs } from "@/components/dashboard/widgets";
 import { Promote } from "@/components/dashboard/promote";
@@ -38,7 +39,17 @@ import { getFriendlyErrorMessage } from "@/lib/errors";
 type Editing = { mode: "new" } | { mode: "edit"; product: ApiProduct } | null;
 type Tab = "products" | "orders" | "storefront" | "delivery" | "promote" | "withdraw" | "influencers" | "profile" | "verification";
 
-export default function SellerDashboard() {
+/* A link such as ?tab=promote&plan=7_days opens that tab with the plan chosen. */
+export default function SellerDashboardPage() {
+  return (
+    <Suspense fallback={<Skeleton className="h-64 w-full rounded-[28px] bg-surface" />}>
+      <SellerDashboard />
+    </Suspense>
+  );
+}
+
+function SellerDashboard() {
+  const link = useSearchParams();
   const user = useAuth(s => s.user);
   const status = useAuth(s => s.status);
   const isSeller = user?.role === "seller";
@@ -51,7 +62,7 @@ export default function SellerDashboard() {
   const updateProduct = useUpdateProduct();
   const deleteProduct = useDeleteProduct();
 
-  const [tab, setTab] = useState<Tab>("products");
+  const [tab, setTab] = useState<Tab>(() => (link.get("tab") === "promote" ? "promote" : "products"));
   const [editing, setEditing] = useState<Editing>(null);
   const [rowError, setRowError] = useState("");
 
@@ -133,7 +144,7 @@ export default function SellerDashboard() {
       )}
 
       {tab === "delivery" && <DeliveryZones />}
-      {tab === "promote" && <Promote />}
+      {tab === "promote" && <Promote startPlan={link.get("plan") ?? undefined} />}
       {tab === "withdraw" && <Withdraw onVerify={() => setTab("verification")} />}
       {tab === "influencers" && <InfluencerPackages enabled={enabled} />}
 

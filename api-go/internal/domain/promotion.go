@@ -8,8 +8,8 @@ import (
 // Standard Ad Plan Pricing in Kobo (1 NGN = 100 Kobo)
 const (
 	AdPrice7DaysKobo  int64 = 500000   // ₦5,000 for 7 days (~₦714/day)
-	AdPrice30DaysKobo int64 = 1500000  // ₦15,000 for 30 days (~₦500/day, saves 25% vs 4 weekly runs)
-	AdPriceAnnualKobo int64 = 12000000 // ₦120,000 for 365 days (~₦10,000/mo, 4 months free, saves ₦60,000 vs monthly)
+	AdPrice30DaysKobo int64 = 1500000  // ₦15,000 for 30 days (~₦500/day, 30% less a day than weekly)
+	AdPriceAnnualKobo int64 = 12000000 // ₦120,000 for 365 days (~₦329/day, 54% less a day than weekly)
 )
 
 type PromotionPlan string
@@ -18,6 +18,14 @@ const (
 	Plan7Days  PromotionPlan = "7_days"
 	Plan30Days PromotionPlan = "30_days"
 	PlanAnnual PromotionPlan = "annual"
+	// PlanLaunch is a free first week, offered while the shop is too new for an
+	// ad to be worth paying for.
+	PlanLaunch PromotionPlan = "launch"
+)
+
+const (
+	LaunchDays  = 7
+	LaunchSpots = 10
 )
 
 type PromotionType string
@@ -41,7 +49,7 @@ const (
 type FeaturedAd struct {
 	ID               string          `gorm:"type:uuid;primaryKey" json:"id"`
 	MerchantID       string          `gorm:"type:uuid;index;not null" json:"merchant_id"`
-	Type             PromotionType   `gorm:"type:varchar(30);not null" json:"type"` // "product", "storefront", "artisan"
+	Type             PromotionType   `gorm:"type:varchar(30);not null" json:"type"`       // "product", "storefront", "artisan"
 	TargetID         string          `gorm:"type:varchar(100);not null" json:"target_id"` // product slug/id, artisan id, or storefront handle
 	Title            string          `gorm:"type:varchar(150);not null" json:"title"`
 	Tagline          string          `gorm:"type:varchar(255)" json:"tagline"`
