@@ -22,6 +22,7 @@ import (
 	"luxebeau/internal/booking"
 	"luxebeau/internal/catalog"
 	"luxebeau/internal/domain"
+	"luxebeau/internal/dbguard"
 	"luxebeau/internal/escrow"
 	"luxebeau/internal/influencer"
 	"luxebeau/internal/jobs"
@@ -75,6 +76,12 @@ func main() {
 
 	logger.Info("Connected to PostgreSQL")
 
+	// Nobody reaches the tables except through this API.
+	if err := dbguard.LockPublicAccess(db); err != nil {
+		logger.Error("Database lock-down failed", slog.Any("error", err))
+		os.Exit(1)
+	}
+
 	// ── Auto-Migrate ────────────────────────────────────────
 	if err := db.AutoMigrate(
 		&domain.User{},
@@ -108,14 +115,21 @@ func main() {
 		os.Exit(1)
 	}
 	logger.Info("Database migrations completed")
+	if err := dbguard.LockPublicAccess(db); err != nil {
+		logger.Error("Database lock-down failed", slog.Any("error", err))
+		os.Exit(1)
+	}
 	if err := escrow.EnsureLedgerGuards(db); err != nil {
 		logger.Error("Ledger guards failed", slog.Any("error", err))
 		os.Exit(1)
 	}
 
-	// ── Seed catalogue (idempotent) ─────────────────────────
-	if err := seed.Run(db, logger); err != nil {
-		logger.Error("Catalogue seed failed", slog.Any("error", err))
+	// ── Demo catalogue (made-up shops, for development only) ─
+	seedDemo := os.Getenv("SEED_DEMO") == "true"
+	if seedDemo {
+		if err := seed.Run(db, logger); err != nil {
+			logger.Error("Catalogue seed failed", slog.Any("error", err))
+		}
 	}
 	// Databases seeded before demo passwords became configurable still carry
 	// the old shared password on the demo accounts; replace it.
@@ -127,9 +141,10 @@ func main() {
 		logger.Error("Platform wallet seed failed", slog.Any("error", err))
 		os.Exit(1)
 	}
-	// Seed featured ads spotlight if empty
-	if err := seed.SeedFeaturedAds(db, logger); err != nil {
-		logger.Warn("Featured ads seed failed", slog.Any("error", err))
+	if seedDemo {
+		if err := seed.SeedFeaturedAds(db, logger); err != nil {
+			logger.Warn("Featured ads seed failed", slog.Any("error", err))
+		}
 	}
 
 	// ── Dependency Injection Wiring ─────────────────────────
