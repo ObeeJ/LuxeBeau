@@ -15,7 +15,7 @@ export function EscrowStrip() {
       <ul className="grid flex-1 gap-3 sm:grid-cols-3 sm:gap-4" aria-label="How trust works">
         {STEPS.map(({ icon: Icon, label }, i) => (
           <li key={label} className="relative flex items-center gap-3 rounded-2xl bg-canvas p-3.5">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-wash text-brand">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-wash text-brand lb-hop" style={{ animationDelay: `${i * 0.45}s` }}>
               <Icon className="h-6 w-6" aria-hidden />
             </span>
             <div className="min-w-0">

@@ -1,5 +1,6 @@
 "use client";
 
+import { glideTo } from "@/components/motion/smooth-scroll";
 import { useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, ChevronLeft, Loader2, Minus, Plus, ShieldCheck, X } from "@/components/icons";
@@ -146,7 +147,7 @@ export default function CartPage() {
       setPhone(p => p || current.phone || "");
     }
     setCheckout(true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    glideTo(0);
   };
 
   const startCheckout = () => {

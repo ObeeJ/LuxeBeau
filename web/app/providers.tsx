@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "framer-motion";
 import { ToastProvider } from "@/components/ui/slide-in-notifications";
+import { SmoothScroll } from "@/components/motion/smooth-scroll";
 import { AuthDialog } from "@/components/auth/auth-dialog";
 import { fetchSessionUser } from "@/lib/queries";
 import { useAuth } from "@/lib/store";
@@ -48,6 +49,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
           OS "reduce motion" setting globally (WCAG 2.3.3). */}
       <MotionConfig reducedMotion="user">
         <ToastProvider>
+          <SmoothScroll />
           <SessionSync />
           {children}
           <AuthDialog />

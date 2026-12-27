@@ -42,8 +42,11 @@ Measured timings and curves standardized in [lib/motion.ts](lib/motion.ts):
   - `EASE.spring`: `[0.34, 1.56, 0.64, 1]` for cart bounces and heart pops.
   - `EASE.std`: `[0.2, 0, 0, 1]` for continuous flows.
 - **Micro-interactions**:
-  - Press feedback: `active:scale-[.96] active:opacity-60` over 150ms (`.lb-press`).
-  - Staggered entrances: `<Cascade index={i} />` rises 8px with a 45ms step.
+  - Press feedback: a springy lift on hover and a squash on press (`.lb-press`, `.lb-btn`, curve `--spring`).
+  - Page scroll: soft wheel glide (`components/motion/smooth-scroll.tsx`); use `glideTo(top)` instead of `window.scrollTo`.
+  - Scroll-tied: headings settle in (`.lb-rise`), one line fills with colour (`.lb-fill`), single-column cards stack (`<Stack>` + `.lb-sheet`).
+  - Accents: hopping tiles (`.lb-hop`) and the "Added" ring (`.lb-burst`).
+  - Staggered entrances: `<Cascade index={i} />` springs softly into place as it scrolls into view, 45ms apart. It moves but never hides content.
   - Cart counter: Numbers slide up into place (`.lb-num-in`) with a spring bounce on the cart icon.
 - **Accessibility**: All animations automatically collapse or freeze when `prefers-reduced-motion: reduce` is enabled.
 

@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Photo, tintArt } from "@/components/site/catalog";
 import { ArrowUpRight } from "@/components/icons";
 import { categoryTint } from "@/lib/category-tint";
 import { ARTISAN_COVER, categoryPhotos } from "@/lib/photos";
+import { Stack } from "@/components/motion/stack";
 import { cn } from "@/lib/utils";
 import { usePrefersReducedMotion } from "@/lib/motion";
 import { type Product } from "@/lib/api";
@@ -63,7 +64,7 @@ export interface EditGroup {
 /* Explore's three large cards: one per busiest category, built from real products. */
 export function EditCards({ groups }: { groups: EditGroup[] }) {
   return (
-    <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+    <Stack className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
       {groups.map((g, i) => {
         const photos = categoryPhotos(g.category);
         const count = g.products.length;
@@ -71,8 +72,8 @@ export function EditCards({ groups }: { groups: EditGroup[] }) {
           <Link
             key={g.category}
             href={`/shop?category=${encodeURIComponent(g.category)}`}
-            className="lb-press group relative block h-[280px] overflow-hidden rounded-[32px] text-surface sm:h-[360px]"
-            style={{ background: EDIT_BACKDROPS[i % EDIT_BACKDROPS.length] }}
+            className="lb-press lb-sheet group relative block h-[280px] overflow-hidden rounded-[32px] text-surface sm:h-[360px]"
+            style={{ background: EDIT_BACKDROPS[i % EDIT_BACKDROPS.length], "--i": i } as CSSProperties}
           >
             <PhotoCycle photos={photos} offset={i} />
             <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/20 to-transparent" />
@@ -93,7 +94,7 @@ export function EditCards({ groups }: { groups: EditGroup[] }) {
           </Link>
         );
       })}
-    </div>
+    </Stack>
   );
 }
 

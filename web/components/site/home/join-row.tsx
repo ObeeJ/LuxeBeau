@@ -1,8 +1,10 @@
+import type { CSSProperties } from "react";
 import Link from "next/link";
+import { Stack } from "@/components/motion/stack";
 import { ArrowUpRight, BadgeCheck, CalendarDays, ShoppingBag } from "@/components/icons";
 
 const CARD =
-  "lb-press group relative flex min-h-[220px] flex-col justify-between overflow-hidden rounded-[32px] p-6 text-surface shadow-soft transition-shadow duration-200 hover:shadow-float sm:min-h-[240px]";
+  "lb-press lb-sheet group relative flex min-h-[220px] flex-col justify-between overflow-hidden rounded-[32px] p-6 text-surface shadow-soft transition-shadow duration-200 hover:shadow-float sm:min-h-[240px]";
 const ARROW =
   "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-brand shadow-pill transition-transform duration-200 group-hover:-translate-y-1 group-hover:translate-x-1";
 
@@ -41,9 +43,9 @@ const CARDS = [
    readable text, and an arrow that lifts on hover. */
 export function JoinRow() {
   return (
-    <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
-      {CARDS.map(({ href, icon: Icon, photo, shade, title, text, cta }) => (
-        <Link key={href} href={href} className={CARD}>
+    <Stack className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+      {CARDS.map(({ href, icon: Icon, photo, shade, title, text, cta }, i) => (
+        <Link key={href} href={href} className={CARD} style={{ "--i": i } as CSSProperties}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={photo} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
           <div className={`absolute inset-0 bg-gradient-to-t ${shade}`} />
@@ -63,6 +65,6 @@ export function JoinRow() {
           </div>
         </Link>
       ))}
-    </div>
+    </Stack>
   );
 }

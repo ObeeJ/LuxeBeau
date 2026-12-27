@@ -13,9 +13,8 @@ describe("Button", () => {
   it("has press feedback", () => {
     render(<Button>Go</Button>);
     const btn = screen.getByRole("button", { name: "Go" });
-    expect(btn.className).toContain("active:scale-[.96]");
+    expect(btn.className).toContain("lb-btn");
     expect(btn.className).toContain("active:opacity-75");
-    expect(btn.className).toContain("hover:-translate-y-0.5");
   });
 
   it("supports the dark (deep purple) variant", () => {

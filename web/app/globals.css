@@ -264,25 +264,90 @@ select.lb-input {
 
 /* ─── Motion utilities (timings from lib/motion.ts) ─── */
 
-/* Press feedback for any tappable element. */
-.lb-press {
-  transition-property: transform, opacity, background-color, color, box-shadow;
-  transition-duration: 0.15s;
-  transition-timing-function: ease-in-out;
+/* Soft bounce shared by everything that springs. */
+:root {
+  --spring: linear(0, 0.36 9%, 0.9 22%, 1.12 32%, 1.08 41%, 0.98 56%, 1.01 74%, 1);
 }
 
-.lb-press {
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, opacity 0.15s ease;
+/* Gliding wheel scroll (components/motion/smooth-scroll.tsx). */
+html.lenis { scroll-behavior: auto; height: auto; }
+
+/* Press feedback for any tappable element: springs up on hover, squashes on press. */
+.lb-press,
+.lb-btn {
+  transition: transform 0.55s var(--spring), box-shadow 0.22s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
 }
 
-.lb-press:hover {
-  transform: translateY(-1.5px);
+.lb-press:hover { transform: translateY(-3px); }
+.lb-btn:hover { transform: translateY(-2px) scale(1.03) rotate(-0.8deg); }
+
+.lb-press:active,
+.lb-btn:active {
+  transform: scale(0.94);
+  transition-duration: 0.12s, 0.22s, 0.15s, 0.15s, 0.15s, 0.15s;
+}
+.lb-press:active { opacity: 0.75; }
+
+/* Headings and lines settle into place as they scroll in. Browsers without
+   scroll-driven animation simply show them. */
+@supports (animation-timeline: view()) {
+  .lb-rise {
+    transform-origin: 0 100%;
+    animation: lb-rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 28%;
+  }
+  .lb-fill {
+    background: linear-gradient(90deg, var(--color-brand-purple) 50%, var(--color-muted-gray) 50%) 100% 0 / 200% 100% no-repeat;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: lb-fill linear both;
+    animation-timeline: view();
+    animation-range: entry 60% cover 50%;
+  }
+}
+@keyframes lb-rise {
+  from { transform: translateY(44px) scale(0.93); }
+  70% { transform: translateY(-5px) scale(1.01); }
+}
+@keyframes lb-fill { to { background-position: 0 0; } }
+
+/* Cards in one column pin and cover each other (components/motion/stack.tsx).
+   They stop below the phone top bar and above the tab bar. */
+.lb-stack { --step: 10px; --edge: 66px; --foot: 80px; grid-auto-rows: 1fr; }
+.lb-sheet { transform-origin: 50% 0; }
+@media (max-width: 767px) {
+  .lb-sheet {
+    position: sticky;
+    top: min(var(--edge) + var(--i) * var(--step), 100svh - var(--h, 0px) - var(--foot));
+  }
 }
 
-.lb-press:active {
-  transform: scale(0.96);
-  opacity: 0.75;
+/* Small tiles take turns to hop, with a squash on landing. */
+.lb-hop { animation: lb-hop 5s infinite both; }
+@keyframes lb-hop {
+  0%, 34%, 100% { translate: 0 0; scale: 1 1; animation-timing-function: ease-out; }
+  4% { translate: 0 0; scale: 1.08 0.9; animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  11% { translate: 0 -12px; scale: 0.96 1.06; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3); }
+  18% { translate: 0 0; scale: 1.07 0.92; animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  23% { translate: 0 -4px; scale: 0.99 1.02; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3); }
+  28% { translate: 0 0; scale: 1.02 0.98; }
 }
+
+/* "Added" pops and sends out a ring. */
+.lb-burst { animation: lb-burst 0.6s var(--spring); }
+.lb-burst::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--color-brand-purple);
+  border-radius: inherit;
+  pointer-events: none;
+  animation: lb-ring 0.6s ease-out both;
+}
+@keyframes lb-burst { from { scale: 0.8; } }
+@keyframes lb-ring { to { inset: -14px; opacity: 0; } }
 
 /* Icons inside links and buttons grow a little on hover. */
 a svg,
@@ -364,12 +429,11 @@ button:hover > span > svg {
   100% { transform: rotate(-1deg) translate(-3px, -4px) scale(1.01); }
 }
 
-.lb-float-a { animation: lb-float-a 4.8s ease-in-out infinite alternate; }
-.lb-float-b { animation: lb-float-b 5.6s ease-in-out infinite alternate; }
+.group:hover .lb-float-a { animation: lb-float-a 4.8s ease-in-out infinite alternate; }
+.group:hover .lb-float-b { animation: lb-float-b 5.6s ease-in-out infinite alternate; }
 
 /* Moving line between escrow steps. */
 .lb-sweep {
-  position: relative;
   overflow: hidden;
 }
 
@@ -481,7 +545,29 @@ button:hover > span > svg {
     animation: none !important;
   }
 
-  .lb-press:active {
+  .lb-hop,
+  .lb-rise,
+  .lb-fill {
+    animation: none !important;
+  }
+
+  .lb-fill {
+    background-position: 0 0;
+  }
+
+  .lb-burst::after {
+    display: none;
+  }
+
+  .lb-sheet {
+    position: relative;
+    top: auto;
+  }
+
+  .lb-press:hover,
+  .lb-btn:hover,
+  .lb-press:active,
+  .lb-btn:active {
     transform: none;
   }
 }

@@ -38,6 +38,8 @@ describe("Cascade", () => {
         <p>World</p>
       </Cascade>,
     );
-    expect(screen.getByText("World")).toBeInTheDocument();
+    const wrapper = screen.getByText("World").parentElement as HTMLElement;
+    // It may move, but it never hides: content shows before scripts finish.
+    expect(wrapper.style.opacity).toBe("");
   });
 });

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { usePrefersReducedMotion } from "@/lib/motion";
+import { glideTo } from "@/components/motion/smooth-scroll";
 import { cn } from "@/lib/utils";
 
 const R = 23;
@@ -42,7 +43,7 @@ export function ScrollTop() {
   }, []);
 
   const goTop = () => {
-    window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+    glideTo(0);
     if (reduced) return;
     setLaunching(true);
     setTimeout(() => setLaunching(false), 900);

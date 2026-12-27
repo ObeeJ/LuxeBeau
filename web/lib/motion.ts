@@ -23,6 +23,9 @@ export const DURATION = {
   toast: 0.3,
 } as const;
 
+/** Soft bounce for things that arrive on screen (framer-motion spring). */
+export const SPRING = { type: "spring", stiffness: 110, damping: 10 } as const;
+
 /** Delay between siblings in a cascade. */
 export const STAGGER = 0.045;
 

@@ -2,10 +2,11 @@
 
 import { motion } from "framer-motion";
 import type { ReactNode } from "react";
-import { DURATION, EASE, STAGGER, usePrefersReducedMotion } from "@/lib/motion";
+import { SPRING, STAGGER, usePrefersReducedMotion } from "@/lib/motion";
 
-/* Cascade-in: each item rises 8px and fades in, staggered by index.
-   Under reduced motion the content renders immediately visible. */
+/* Cascade-in: each item bounces softly into place as it scrolls into view,
+   staggered by index. It only moves, it never hides, so content shows even
+   before the scripts load. Under reduced motion it does not move at all. */
 export function Cascade({
   index = 0,
   className,
@@ -20,9 +21,10 @@ export function Cascade({
   return (
     <motion.div
       className={className}
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: DURATION.cascade, ease: EASE.out, delay: Math.min(index, 12) * STAGGER }}
+      initial={{ y: 14, scale: 0.94 }}
+      whileInView={{ y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.1 }}
+      transition={{ ...SPRING, delay: Math.min(index, 5) * STAGGER }}
     >
       {children}
     </motion.div>

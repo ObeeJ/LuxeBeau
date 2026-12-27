@@ -136,7 +136,7 @@ export function ProductCard({
           className={cn(
             "lb-press absolute bottom-2 right-2 z-10 flex h-[34px] items-center justify-center rounded-full px-3.5 text-[13px] font-semibold shadow-float transition-all duration-200",
             added
-              ? "bg-brand text-surface opacity-100"
+              ? "lb-burst bg-brand text-surface opacity-100"
               : cn(
                   "bg-surface opacity-100 sm:translate-y-1.5 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100 sm:focus-visible:translate-y-0 sm:focus-visible:opacity-100",
                   soldOut ? "cursor-not-allowed text-muted" : "text-ink",
@@ -338,7 +338,7 @@ export function StoreCard({
               <div
                 className={cn(
                   products.length > 1 ? "aspect-square overflow-hidden rounded-xl" : "aspect-[2/1] overflow-hidden rounded-xl",
-                  idx === 0 ? "group-hover:lb-float-a" : "group-hover:lb-float-b",
+                  idx === 0 ? "lb-float-a" : "lb-float-b",
                 )}
               >
                 <Photo src={p.imageUrl} alt={p.name} fallback={p.brand} sizes="sm" tint={p.tint} />
@@ -362,7 +362,7 @@ export function SectionHeader({ title, href, action }: { title: string; href?: s
   );
   return (
     <div className="mb-5 flex items-center justify-between gap-4">
-      <h2>{href ? <Link href={href} className="group hover:opacity-80">{heading}</Link> : heading}</h2>
+      <h2 className="lb-rise">{href ? <Link href={href} className="group hover:opacity-80">{heading}</Link> : heading}</h2>
       {action}
     </div>
   );

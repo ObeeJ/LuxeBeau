@@ -160,7 +160,7 @@ export default function HomeContent({ initialProducts, initialArtisans, fetchedA
       </Container>
 
       <Container className="space-y-10 pb-16">
-        <h2 className="text-[32px] font-extrabold tracking-[-0.045em] text-ink sm:text-[40px]">
+        <h2 className="lb-rise text-[32px] font-extrabold tracking-[-0.045em] text-ink sm:text-[40px]">
           Explore
         </h2>
 
@@ -187,6 +187,9 @@ export default function HomeContent({ initialProducts, initialArtisans, fetchedA
         </section>
 
         <section aria-label="Trust protection">
+          <p className="lb-rise mb-6 max-w-[16em] text-[32px] font-extrabold leading-[1.05] tracking-[-0.045em] sm:text-[44px]">
+            <span className="lb-fill">Your money stays locked until you say it&apos;s perfect.</span>
+          </p>
           <EscrowStrip />
         </section>
 
