@@ -156,7 +156,15 @@ func (s *Service) ConfirmPayment(ctx context.Context, n domain.PaymentNotice) (d
 			if e.PaymentRef == n.Reference {
 				return nil // the same payment reported again
 			}
-			return s.returnExtraPayment(tx, e, n)
+			return s.returnPayment(tx, e, n)
+		}
+		// Suspended while the buyer was paying: the money goes back to the buyer.
+		ok, err := s.canSell(tx, e.PayeeID)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return s.returnPayment(tx, e, n)
 		}
 
 		now := time.Now()
@@ -189,9 +197,10 @@ func (s *Service) ConfirmPayment(ctx context.Context, n domain.PaymentNotice) (d
 	return outcome, nil
 }
 
-// returnExtraPayment credits the buyer's wallet when a second, different payment
-// arrives for a link that is already paid. Each payment is returned once.
-func (s *Service) returnExtraPayment(tx *gorm.DB, e *domain.Escrow, n domain.PaymentNotice) error {
+// returnPayment credits the buyer's wallet with a card payment the link cannot
+// take: a second one, or one for a seller who has just been suspended. Each
+// payment is returned once, however often it is reported.
+func (s *Service) returnPayment(tx *gorm.DB, e *domain.Escrow, n domain.PaymentNotice) error {
 	var seen int64
 	if err := tx.Model(&domain.LedgerEntry{}).
 		Where("escrow_id = ? AND type = ? AND memo = ?", e.ID, "overpayment", n.Reference).
@@ -201,7 +210,7 @@ func (s *Service) returnExtraPayment(tx *gorm.DB, e *domain.Escrow, n domain.Pay
 	if err := adjust(tx, e.BuyerID, n.Amount); err != nil {
 		return err
 	}
-	s.logger.Warn("trust link paid twice; second payment returned to the buyer's wallet", slog.String("escrow", e.ID))
+	s.logger.Warn("trust link payment returned to the buyer's wallet", slog.String("escrow", e.ID))
 	return s.ledger(tx, e, "overpayment", GatewayAccount, e.BuyerID, n.Amount, n.Reference)
 }
 
@@ -239,6 +248,7 @@ func (s *Service) MarkDelivered(ctx context.Context, id, payeeID string) (*domai
 	res := s.repo.DB().WithContext(ctx).Model(&domain.Escrow{}).
 		Where("id = ? AND kind = ? AND payee_id = ? AND state = ? AND release_eligible_at IS NULL",
 			id, domain.EscrowKindLink, payeeID, domain.EscrowFunded).
+		Where("payee_id IN (?)", domain.OnSale(s.repo.DB().Model(&domain.User{}).Select("id"))).
 		Update("release_eligible_at", time.Now().Add(domain.OrderReleaseWindow))
 	if res.Error != nil {
 		return nil, res.Error

@@ -36,6 +36,9 @@ func (s *Service) PayInfluencers(ctx context.Context) (int, error) {
 	var pkgs []domain.InfluencerPackage
 	if err := s.db.WithContext(ctx).
 		Where("id IN ? AND payout_issue = ? AND bank_code <> ? AND account_number <> ?", ids, "", "", "").
+		// Same rule as a partner's own withdrawal: no money reaches a bank on
+		// behalf of someone unverified or suspended. The commissions wait.
+		Where("owner_id IN (?)", s.db.Model(&domain.User{}).Select("id").Where("kyc_status = ? AND status = ?", "verified", "active")).
 		Order("id").Limit(50).Find(&pkgs).Error; err != nil {
 		return 0, err
 	}

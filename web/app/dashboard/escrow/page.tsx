@@ -18,7 +18,7 @@ import {
   type CreateEscrowInput,
 } from "@/lib/queries";
 import { type Escrow } from "@/lib/api";
-import { formatNaira } from "@/lib/format";
+import { formatLagosDateTime, formatNaira } from "@/lib/format";
 import { useToast } from "@/components/ui/slide-in-notifications";
 import { useAuthModal } from "@/components/auth/auth-dialog";
 import { getFriendlyErrorMessage } from "@/lib/errors";
@@ -29,6 +29,7 @@ function escrowMeta(e: Escrow, side: "buyer" | "seller") {
     e.kind,
     side === "seller" && (e.buyerName || e.buyerPhone) ? `buyer ${e.buyerName || e.buyerPhone}` : "",
     e.deliveryCity,
+    e.state === "funded" && e.releaseAt ? `released ${formatLagosDateTime(e.releaseAt)} unless there's a dispute` : "",
     e.disputeReason ? `dispute: ${e.disputeReason}` : "",
   ].filter(Boolean).join(" · ");
 }
@@ -77,7 +78,7 @@ export default function EscrowCenter() {
     <div className="space-y-6">
       <PageHeader
         title="Trust"
-        subtitle="Funds are held and only released when the buyer confirms delivery."
+        subtitle="Funds are held until the buyer confirms delivery, or 7 days after the seller marks it delivered."
         action={canSell && <Button onClick={() => setShowForm(true)}><Plus aria-hidden /> New trust link</Button>}
       />
 

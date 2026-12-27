@@ -225,3 +225,35 @@ func TestCommission_ComesOutOfTheSellersMoney(t *testing.T) {
 	}
 	assertBooksBalance(t, db)
 }
+
+func TestLink_SellerSuspendedMidPayment(t *testing.T) {
+	ctx := context.Background()
+	s, db := newLinkService(t)
+	paying, held := newLink(t, s), newLink(t, s)
+	for _, l := range []*domain.Escrow{paying, held} {
+		if _, err := s.ClaimLink(ctx, l.ID, buyer); err != nil {
+			t.Fatal(err)
+		}
+	}
+	total := int64(1_000_000) + domain.ProcessingFee(1_000_000)
+	s.ConfirmPayment(ctx, paid(held.ID, total))
+	s.MarkDelivered(ctx, held.ID, payee)
+	db.Model(&domain.Escrow{}).Where("id = ?", held.ID).Update("release_eligible_at", time.Now().Add(-time.Hour))
+	db.Model(&domain.User{}).Where("id = ?", payee).Update("status", "suspended")
+
+	for range 2 {
+		if _, err := s.ConfirmPayment(ctx, paid(paying.ID, total)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := balance(db, buyer); got != total {
+		t.Fatalf("buyer has %d, want their %d back once", got, total)
+	}
+	if _, err := s.Fund(ctx, paying.ID); !errors.Is(err, ErrSellerInactive) {
+		t.Fatalf("wallet payment to a suspended seller: %v", err)
+	}
+	if n, err := s.SweepAutoReleases(ctx); err != nil || n != 0 {
+		t.Fatalf("released %d to a suspended seller (%v)", n, err)
+	}
+	assertBooksBalance(t, db)
+}

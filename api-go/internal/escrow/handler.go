@@ -1,17 +1,41 @@
 package escrow
 
 import (
+	"context"
 	"errors"
 	"log/slog"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"luxebeau/internal/domain"
+	"luxebeau/internal/mail"
 	"luxebeau/internal/response"
 )
 
 type Handler struct {
 	service *Service
+	mailer  *mail.Mailer
 	logger  *slog.Logger
+}
+
+// WithMailer lets buyers be told when their confirmation window starts.
+func (h *Handler) WithMailer(m *mail.Mailer) *Handler {
+	h.mailer = m
+	return h
+}
+
+// forViewer hides what the seller typed about the buyer (phone, name, private
+// note) from everyone but the seller and admins: whoever opens a trust link may
+// not be the person the seller meant.
+func forViewer(c *gin.Context, e *domain.Escrow) *domain.Escrow {
+	uid, role := actor(c)
+	if e == nil || e.PayeeID == uid || role == "admin" {
+		return e
+	}
+	v := *e
+	v.BuyerPhone, v.BuyerName, v.Note = "", "", ""
+	return &v
 }
 
 func NewHandler(service *Service, logger *slog.Logger) *Handler {
@@ -98,7 +122,7 @@ func (h *Handler) ClaimLink(c *gin.Context) {
 		h.linkError(c, "claim trust link", err)
 		return
 	}
-	response.OK(c, gin.H{"escrow": e})
+	response.OK(c, gin.H{"escrow": forViewer(c, e)})
 }
 
 // VerifyLink: POST /escrows/:id/verify. Checks a card payment with Paystack.
@@ -121,7 +145,7 @@ func (h *Handler) VerifyLink(c *gin.Context) {
 		response.BadRequest(c, "We couldn't confirm this payment yet. If you were charged, this page will update by itself within a few minutes.")
 		return
 	}
-	response.OK(c, gin.H{"escrow": e})
+	response.OK(c, gin.H{"escrow": forViewer(c, e)})
 }
 
 // MarkDelivered: POST /escrows/:id/delivered. The seller says the goods arrived.
@@ -132,7 +156,19 @@ func (h *Handler) MarkDelivered(c *gin.Context) {
 		h.linkError(c, "mark trust link delivered", err)
 		return
 	}
-	response.OK(c, gin.H{"escrow": e})
+	if h.mailer != nil && e.ReleaseEligibleAt != nil {
+		var buyer domain.User
+		if err := h.service.repo.DB().WithContext(c.Request.Context()).Select("id", "name", "email").First(&buyer, "id = ?", e.BuyerID).Error; err != nil {
+			h.logger.Error("could not tell the buyer their link was delivered", slog.String("escrow", e.ID), slog.Any("error", err))
+		} else {
+			by := e.ReleaseEligibleAt.In(time.FixedZone("WAT", 3600)).Format("Monday 2 January, 3:04 PM")
+			title := e.Title
+			h.mailer.Go("link_delivered", func(ctx context.Context) error {
+				return h.mailer.LinkDelivered(ctx, buyer.Email, buyer.Name, title, by)
+			})
+		}
+	}
+	response.OK(c, gin.H{"escrow": forViewer(c, e)})
 }
 
 // List returns the signed-in user's escrows (as buyer and as payee).
@@ -147,6 +183,9 @@ func (h *Handler) List(c *gin.Context) {
 	if err != nil {
 		response.InternalError(c, "Failed to fetch escrows")
 		return
+	}
+	for i := range asBuyer {
+		asBuyer[i] = *forViewer(c, &asBuyer[i])
 	}
 	response.OK(c, gin.H{"buying": asBuyer, "selling": asPayee})
 }
@@ -164,7 +203,7 @@ func (h *Handler) Get(c *gin.Context) {
 		response.NotFound(c, "Escrow not found")
 		return
 	}
-	response.OK(c, gin.H{"escrow": e})
+	response.OK(c, gin.H{"escrow": forViewer(c, e)})
 }
 
 func (h *Handler) Fund(c *gin.Context) {
@@ -183,7 +222,7 @@ func (h *Handler) Fund(c *gin.Context) {
 		response.Conflict(c, err.Error())
 		return
 	}
-	response.OK(c, gin.H{"escrow": funded})
+	response.OK(c, gin.H{"escrow": forViewer(c, funded)})
 }
 
 // Release: the buyer confirms delivery/completion and frees the funds.
@@ -194,7 +233,7 @@ func (h *Handler) Release(c *gin.Context) {
 		response.Conflict(c, err.Error())
 		return
 	}
-	response.OK(c, gin.H{"escrow": released})
+	response.OK(c, gin.H{"escrow": forViewer(c, released)})
 }
 
 func (h *Handler) Refund(c *gin.Context) {
@@ -204,7 +243,7 @@ func (h *Handler) Refund(c *gin.Context) {
 		response.Conflict(c, err.Error())
 		return
 	}
-	response.OK(c, gin.H{"escrow": refunded})
+	response.OK(c, gin.H{"escrow": forViewer(c, refunded)})
 }
 
 type disputeRequest struct {
@@ -223,7 +262,7 @@ func (h *Handler) Dispute(c *gin.Context) {
 		response.Conflict(c, err.Error())
 		return
 	}
-	response.OK(c, gin.H{"escrow": e})
+	response.OK(c, gin.H{"escrow": forViewer(c, e)})
 }
 
 // ── Admin oversight ──
@@ -252,5 +291,5 @@ func (h *Handler) AdminResolve(c *gin.Context) {
 		response.Conflict(c, err.Error())
 		return
 	}
-	response.OK(c, gin.H{"escrow": e})
+	response.OK(c, gin.H{"escrow": forViewer(c, e)})
 }

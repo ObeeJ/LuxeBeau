@@ -431,3 +431,16 @@ func firstName(name string) string {
 	}
 	return "there"
 }
+
+// LinkDelivered tells a buyer their seller marked a trust link delivered, and
+// that the money is released on `by` unless they report a problem.
+func (m *Mailer) LinkDelivered(ctx context.Context, to, name, title, by string) error {
+	return m.notice(ctx, to, page{
+		Subject:   "Has your delivery arrived?",
+		Preheader: "Confirm it, or tell us if something is wrong.",
+	}, "Has your delivery arrived?",
+		fmt.Sprintf("Hi %s, the seller says \"%s\" has been delivered.", firstName(name), title),
+		[]Row{{"Seller is paid on", by}},
+		"If it hasn't arrived or something is wrong, open a dispute before then and we'll hold the money.",
+		Button{"Confirm or report a problem", m.appURL + "/dashboard/escrow"})
+}

@@ -132,14 +132,14 @@ export default function PayLinkPage({ params }: { params: Promise<{ id: string }
           {link.state === "funded" ? (
             <div className="mt-5" role="status">
               <p className="flex items-center gap-2 text-[16px] font-bold"><CheckCircle2 className="h-6 w-6 text-brand" aria-hidden /> Paid and held safely</p>
-              <p className="mt-2 text-[14px] text-muted">{link.seller} is paid only after the buyer confirms the delivery.</p>
+              <p className="mt-2 text-[14px] text-muted">{link.seller} is paid when the buyer confirms delivery, or 7 days after marking it delivered if nobody reports a problem.</p>
               <Button asChild className="mt-4 w-full"><Link href="/dashboard/escrow">See this payment</Link></Button>
             </div>
           ) : link.payable ? (
             <>
               <div className="mt-4 rounded-2xl bg-brand-wash p-3 text-[12px] text-brand-deep">
                 <p className="flex items-center gap-1.5 font-bold"><ShieldCheck className="h-4 w-4 text-brand" aria-hidden /> LuxeBeau Trust Protection</p>
-                <p className="mt-1 leading-tight">We hold your money until you confirm your delivery. If something goes wrong, open a dispute.</p>
+                <p className="mt-1 leading-tight">We hold your money until you confirm delivery. Once the seller marks it delivered, we email you and you have 7 days to report a problem before they are paid.</p>
               </div>
               <Button onClick={() => start("card")} disabled={working} size="lg" className="mt-5 w-full">
                 {working && <Loader2 className="animate-spin" aria-hidden />} Pay {formatKoboNaira(total)}

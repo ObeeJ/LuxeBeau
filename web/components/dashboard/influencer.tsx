@@ -259,7 +259,7 @@ function PackageForm({ initial, pending, onClose, onSubmit }: FormProps) {
           )}
 
           <p className="text-[13px] font-semibold text-ink">Influencer&apos;s bank details</p>
-          <p className="!mt-1 text-[12px] text-muted">We send their commission here once it reaches ₦1,000.</p>
+          <p className="!mt-1 text-[12px] text-muted">We send their commission here once it reaches ₦1,000 and your identity is verified.</p>
           <div className="grid gap-4 sm:grid-cols-3">
             {field("Bank", (
               <select value={bankCode} onChange={e => setBankCode(e.target.value)} className="lb-input h-11">

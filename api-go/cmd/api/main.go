@@ -205,7 +205,7 @@ func main() {
 	escrowRails := escrow.NewRegistry(escrow.NewWalletSettlement(logger), escrow.NewHeldSettlement(), escrow.NewCNGNSettlement(logger))
 	escrowNotifier := escrow.NewWhatsAppNotifier(os.Getenv("WHATSAPP_TOKEN"), os.Getenv("WHATSAPP_PHONE_ID"), logger)
 	escrowService := escrow.NewService(escrow.NewGormRepository(db), escrowRails, escrowNotifier, logger)
-	escrowHandler := escrow.NewHandler(escrowService, logger)
+	escrowHandler := escrow.NewHandler(escrowService, logger).WithMailer(mailer)
 
 	// Storefront engine
 	storefrontRepo := storefront.NewGormStorefrontRepository(db)

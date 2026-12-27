@@ -111,6 +111,15 @@ func (s *Service) Fund(ctx context.Context, id string) (*domain.Escrow, error) {
 		if e.State != domain.EscrowPending {
 			return fmt.Errorf("escrow is not awaiting funding")
 		}
+		if e.Kind == domain.EscrowKindLink {
+			ok, err := s.canSell(tx, e.PayeeID)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return ErrSellerInactive
+			}
+		}
 		if err := s.rails.For(e.SettlementRail).Hold(ctx, tx, e); err != nil {
 			return err
 		}
@@ -296,6 +305,8 @@ func (s *Service) SweepAutoReleases(ctx context.Context) (int, error) {
 	var due []domain.Escrow
 	if err := s.repo.DB().WithContext(ctx).
 		Where("state = ? AND release_eligible_at IS NOT NULL AND release_eligible_at <= ?", domain.EscrowFunded, time.Now()).
+		// A trust link to a suspended seller waits for the buyer or an admin.
+		Where("kind <> ? OR payee_id IN (?)", domain.EscrowKindLink, domain.OnSale(s.repo.DB().Model(&domain.User{}).Select("id"))).
 		Find(&due).Error; err != nil {
 		return 0, err
 	}

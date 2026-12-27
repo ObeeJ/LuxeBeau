@@ -20,7 +20,7 @@ func newTestService(t *testing.T) (*Service, *gorm.DB) {
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
-	if err := db.AutoMigrate(&domain.Wallet{}, &domain.Escrow{}, &domain.LedgerEntry{}, &domain.Artisan{}); err != nil {
+	if err := db.AutoMigrate(&domain.Wallet{}, &domain.Escrow{}, &domain.LedgerEntry{}, &domain.Artisan{}, &domain.User{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	db.Exec("DELETE FROM wallets")

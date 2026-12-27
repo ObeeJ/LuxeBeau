@@ -107,3 +107,16 @@ func TestPayInfluencers_WaitsWhenItShould(t *testing.T) {
 		t.Fatal("the owner is not told the account is wrong")
 	}
 }
+
+func TestPayInfluencers_NeedsAVerifiedActiveOwner(t *testing.T) {
+	for _, change := range []map[string]any{{"kyc_status": "pending"}, {"status": "suspended"}} {
+		s, bank, db := setupInfluencer(t, 200_000)
+		db.Model(&domain.User{}).Where("id = ?", uid).Updates(change)
+		if _, err := s.PayInfluencers(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if len(bank.calls) != 0 || commissionsIn(db, domain.CommissionEarned) != 1 {
+			t.Fatalf("paid out for an owner with %v", change)
+		}
+	}
+}
