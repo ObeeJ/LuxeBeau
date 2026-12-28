@@ -27,7 +27,7 @@ const uuid = () => crypto.randomUUID(), ship = { address: "12 Test Close", city:
   await sees(guest, "/", /The shelves are being filled/); await sees(guest, "/shop", /The shelves are being filled/); await sees(guest, "/services", /The first chairs are open/);
   const names = ["Ada Seller", "Uche Seller", "Kemi Artisan", "Zainab Artisan", "Bisi Buyer", "Tunde Buyer"];
   const [admin, ada, uche, kemi, zainab, bisi, tunde] = await Promise.all([joinAdmin(browser, "Grace Staff", `staff.${T}@example.test`), ...names.map(n => join(browser, n, `${n.split(" ")[0].toLowerCase()}.${T}@example.test`))]);
-  const product = (name, price) => ({ name: `${name} ${T}`, brand: "Own Brand", price, category: "Skin", stock: 10, blurb: "Made by hand." });
+  const product = (name, price) => ({ name: `${name} ${T}`, brand: "Own Brand", price, category: "Skincare", stock: 10, blurb: "Made by hand." });
   let soap, oil, artisanId, linkPaid = 0;
 
   await story("sellers and artisans apply; nothing shows before approval", async () => {
