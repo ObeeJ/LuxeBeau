@@ -33,7 +33,7 @@ type productRequest struct {
 	Brand         string   `json:"brand" binding:"required,max=100"`
 	Price         int64    `json:"price" binding:"required,min=1,max=10000000000"` // up to ₦100 million
 	OriginalPrice int64    `json:"original_price" binding:"min=0,max=10000000000"`
-	Category      string   `json:"category" binding:"required,max=50"`
+	Category      string   `json:"category" binding:"required,oneof=Skincare Haircare Makeup Fragrance Body Nails Grooming Jewellery"` // same list as web/lib/categories.ts
 	Stock         int      `json:"stock" binding:"min=0,max=1000000"`
 	Badge         string   `json:"badge" binding:"max=50"`
 	Blurb         string   `json:"blurb" binding:"max=2000"`
