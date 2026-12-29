@@ -422,16 +422,17 @@ func main() {
 		protected.PATCH("/me/profile", authHandler.UpdateProfile)
 
 		// Bookings (Rate Limited to 2 req/sec burst 5 to protect scheduler state)
-		protected.POST("/bookings", rateLimiter.RateLimit(2, 5), bookingHandler.CreateBooking)
+		customerOnly := auth.RequireRole("buyer", "seller", "artisan")
+		protected.POST("/bookings", customerOnly, rateLimiter.RateLimit(2, 5), bookingHandler.CreateBooking)
 		protected.PATCH("/bookings/:id/confirm", bookingHandler.ConfirmBooking)
 		protected.POST("/bookings/:id/cancel", rateLimiter.RateLimit(2, 10), bookingHandler.CancelBooking)
 		protected.PATCH("/bookings/:id/complete", auth.RequireRole("artisan", "admin"), bookingHandler.CompleteBooking)
 		protected.PATCH("/bookings/:id/no-show", auth.RequireRole("artisan", "admin"), bookingHandler.MarkNoShow)
 
 		// Orders
-		protected.POST("/orders", orderHandler.CreateOrder)
+		protected.POST("/orders", customerOnly, orderHandler.CreateOrder)
 		// A quote does a database lookup per bag item, so it is rate limited.
-		protected.POST("/orders/quote", rateLimiter.RateLimit(5, 20), orderHandler.QuoteOrder)
+		protected.POST("/orders/quote", customerOnly, rateLimiter.RateLimit(5, 20), orderHandler.QuoteOrder)
 		protected.GET("/orders/:id", orderHandler.GetOrder)
 		protected.POST("/orders/:id/verify", orderHandler.VerifyPayment)
 		protected.GET("/me/orders", orderHandler.ListMyOrders)
@@ -440,7 +441,7 @@ func main() {
 		protected.GET("/me/bookings", bookingHandler.ListMyBookings)
 
 		// Reviews: only for what the buyer really received or had completed
-		protected.POST("/reviews", rateLimiter.RateLimit(1, 5), reviewHandler.Create)
+		protected.POST("/reviews", customerOnly, rateLimiter.RateLimit(1, 5), reviewHandler.Create)
 		protected.GET("/me/reviewable", reviewHandler.Reviewable)
 
 		// Social profiles
@@ -484,11 +485,11 @@ func main() {
 		// ── Escrow (held funds + B2B2C escrow links) ─────────
 		protected.GET("/escrows", escrowHandler.List)
 		protected.POST("/escrows", auth.RequireRole("seller", "artisan"), rateLimiter.RateLimit(1, 10), escrowHandler.Create)
-		protected.POST("/escrows/:id/claim", rateLimiter.RateLimit(2, 10), escrowHandler.ClaimLink)
-		protected.POST("/escrows/:id/verify", rateLimiter.RateLimit(2, 10), escrowHandler.VerifyLink)
+		protected.POST("/escrows/:id/claim", customerOnly, rateLimiter.RateLimit(2, 10), escrowHandler.ClaimLink)
+		protected.POST("/escrows/:id/verify", customerOnly, rateLimiter.RateLimit(2, 10), escrowHandler.VerifyLink)
 		protected.POST("/escrows/:id/delivered", escrowHandler.MarkDelivered)
 		protected.GET("/escrows/:id", escrowHandler.Get)
-		protected.POST("/escrows/:id/fund", escrowHandler.Fund)
+		protected.POST("/escrows/:id/fund", customerOnly, escrowHandler.Fund)
 		protected.POST("/escrows/:id/release", escrowHandler.Release)
 		protected.POST("/escrows/:id/refund", escrowHandler.Refund)
 		protected.POST("/escrows/:id/dispute", escrowHandler.Dispute)

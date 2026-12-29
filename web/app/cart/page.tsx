@@ -407,7 +407,11 @@ export default function CartPage() {
               </p>
             </div>
 
-            {checkout ? (
+            {user?.role === "admin" ? (
+              <p role="status" className="mt-5 rounded-2xl bg-brand-wash p-3 text-[13px] leading-snug text-brand-deep">
+                Staff accounts review and settle disputes, so they cannot place orders. Sign in with a buyer account to shop.
+              </p>
+            ) : checkout ? (
               <Button type="submit" form="checkout" size="lg" disabled={createOrder.isPending || walletShort || !canPlace} className="mt-5 w-full">
                 {createOrder.isPending && <Loader2 className="animate-spin" aria-hidden />}
                 Place order{q ? ` · ${formatKoboNaira(q.totalKobo)}` : ""}

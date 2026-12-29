@@ -18,8 +18,8 @@ interface NavItem {
 /* Role-aware workspace switcher. The API enforces roles; this only hides
    destinations a user cannot open. */
 const NAV: NavItem[] = [
-  { href: "/dashboard", label: "Account", show: () => true },
-  { href: "/dashboard/escrow", label: "Trust", show: () => true },
+  { href: "/dashboard", label: "Account", show: r => r !== "admin" },
+  { href: "/dashboard/escrow", label: "Trust", show: r => r !== "admin" },
   { href: "/messages", label: "Messages", show: role => Boolean(role) },
   { href: "/dashboard/seller", label: "Seller studio", show: r => r === "seller" },
   { href: "/dashboard/artisan", label: "Artisan studio", show: r => r === "artisan" },

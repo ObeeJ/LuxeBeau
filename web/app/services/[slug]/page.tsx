@@ -21,6 +21,7 @@ import { useArtisan, useAvailability, useCreateBooking } from "@/lib/queries";
 import { ApiError, type ArtisanService, type BookingResult } from "@/lib/api";
 import { getFriendlyErrorMessage } from "@/lib/errors";
 import { useAuthModal } from "@/components/auth/auth-dialog";
+import { useAuth } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 /* Times come from GET /artisans/:id/availability for the chosen service:
@@ -79,6 +80,7 @@ export default function ArtisanPage({ params }: { params: Promise<{ slug: string
   const { slug } = use(params);
   const { data: artisan, isLoading, isError, refetch } = useArtisan(slug);
   const showAuth = useAuthModal(s => s.show);
+  const isAdmin = useAuth(s => s.user?.role === "admin");
   const createBooking = useCreateBooking();
   const { gate, checking } = useSignedInGate();
 
@@ -396,10 +398,16 @@ export default function ArtisanPage({ params }: { params: Promise<{ slug: string
               Your booking
             </h2>
             {summary}
-            <Button onClick={request} disabled={!ready || checking || createBooking.isPending} size="lg" className="mt-5 w-full">
-              {(checking || createBooking.isPending) && <Loader2 className="animate-spin" aria-hidden />}
-              Request booking
-            </Button>
+            {isAdmin ? (
+              <p role="status" className="mt-5 rounded-2xl bg-brand-wash p-3 text-[13px] leading-snug text-brand-deep">
+                Staff accounts review and settle disputes, so they cannot book services. Sign in with a buyer account to book.
+              </p>
+            ) : (
+              <Button onClick={request} disabled={!ready || checking || createBooking.isPending} size="lg" className="mt-5 w-full">
+                {(checking || createBooking.isPending) && <Loader2 className="animate-spin" aria-hidden />}
+                Request booking
+              </Button>
+            )}
             <p className="mt-3 text-[12px] tracking-[-0.017em] text-muted">No payment online. You pay the artisan after your appointment.</p>
           </aside>
         </div>
@@ -420,9 +428,9 @@ export default function ArtisanPage({ params }: { params: Promise<{ slug: string
               {dayInfo && slot ? ` · ${dayInfo.weekday} ${to12h(slot)}` : ""}
             </p>
           </div>
-          <Button onClick={request} disabled={!ready || checking || createBooking.isPending} className="shrink-0">
+          <Button onClick={request} disabled={isAdmin || !ready || checking || createBooking.isPending} className="shrink-0">
             {(checking || createBooking.isPending) && <Loader2 className="animate-spin" aria-hidden />}
-            Request
+            {isAdmin ? "Staff" : "Request"}
           </Button>
         </div>
       </div>

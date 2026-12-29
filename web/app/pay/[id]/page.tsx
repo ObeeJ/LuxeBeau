@@ -140,6 +140,10 @@ export default function PayLinkPage({ params }: { params: Promise<{ id: string }
               <p className="mt-2 text-[14px] text-muted">{link.seller} is paid when the buyer confirms delivery, or 7 days after marking it delivered if nobody reports a problem.</p>
               <Button asChild className="mt-4 w-full"><Link href="/dashboard/escrow">See this payment</Link></Button>
             </div>
+          ) : user?.role === "admin" ? (
+            <p role="status" className="mt-5 rounded-2xl bg-brand-wash p-3 text-[13px] leading-snug text-brand-deep">
+              Staff accounts review and settle disputes, so they cannot pay for orders or trust links. Sign in with a buyer account to pay.
+            </p>
           ) : link.payable ? (
             <>
               <div className="mt-4 rounded-2xl bg-brand-wash p-3 text-[12px] text-brand-deep">
