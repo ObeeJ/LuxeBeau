@@ -3,8 +3,9 @@
 import { use, useMemo, useState } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BadgeCheck, CalendarDays, CheckCircle2, ChevronLeft, Home, Loader2, MapPin, Star, Store } from "@/components/icons";
+import { BadgeCheck, CalendarDays, CheckCircle2, Home, Loader2, MapPin, Star, Store } from "@/components/icons";
 import SiteShell, { Container } from "@/components/site/shell";
+import { BackLink, Breadcrumbs } from "@/components/site/breadcrumbs";
 import { visitLabel } from "@/components/site/catalog";
 import { Segmented } from "@/components/site/filters";
 import { FieldError, LoadError } from "@/components/site/states";
@@ -226,9 +227,11 @@ export default function ArtisanPage({ params }: { params: Promise<{ slug: string
     // The mobile booking bar would cover the footer, so this page omits it.
     <SiteShell footer={false}>
       <Container className="pb-32 pt-5 md:pt-8 lg:pb-16">
-        <Link href="/services" className="inline-flex items-center gap-1 text-[14px] tracking-[-0.014em] text-muted hover:text-ink">
-          <ChevronLeft className="h-4 w-4" aria-hidden /> Artisans
-        </Link>
+        <BackLink href="/services" label="Back to Artisans" className="sm:hidden" />
+        <Breadcrumbs
+          items={[{ label: "Home", href: "/" }, { label: "Artisans", href: "/services" }, { label: artisan.studio || artisan.name }]}
+          className="hidden sm:block"
+        />
 
         <div className="mt-4 grid gap-8 lg:grid-cols-[1.4fr_1fr] lg:gap-12">
           <div className="min-w-0">

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import SiteShell, { Container } from "@/components/site/shell";
+import { BackLink, Breadcrumbs } from "@/components/site/breadcrumbs";
 import { ArrowRight, Check, ShieldCheck, Star, LayoutGrid } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { FALLBACK_PLANS, durationLabel, formatKobo, perDayNaira, savingPercent, useAdOffer, useAdPricing, type AdPlanId } from "@/lib/ads";
@@ -53,6 +54,10 @@ export default function AdvertiseContent() {
   return (
     <SiteShell>
       <Container className="max-w-[1040px] pb-16 pt-8 md:pt-14">
+        <div className="mb-4">
+          <BackLink href="/" label="Back to Home" className="sm:hidden" />
+          <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Advertise" }]} className="hidden sm:block" />
+        </div>
         <header className="max-w-[820px]">
           <h1 className="text-[40px] font-extrabold leading-[1] tracking-[-0.05em] sm:text-[60px]">
             Be the first brand <span className="text-brand">they see</span>

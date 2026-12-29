@@ -3,8 +3,9 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Check, ChevronLeft, Minus, Plus, ShieldCheck } from "@/components/icons";
+import { Check, Minus, Plus, ShieldCheck } from "@/components/icons";
 import SiteShell, { Container } from "@/components/site/shell";
+import { BackLink, Breadcrumbs } from "@/components/site/breadcrumbs";
 import { Photo, ProductCard, Rating, SectionHeader } from "@/components/site/catalog";
 import { LoadError } from "@/components/site/states";
 import { MessageButton } from "@/components/site/message-button";
@@ -63,9 +64,8 @@ export default function ProductPage({ params }: { params: Promise<{ slug: string
   return (
     <SiteShell>
       <Container className="pt-5 md:pt-8 pb-16">
-        <Link href="/shop" className="lb-press inline-flex items-center gap-1 text-[14px] font-medium tracking-[-0.014em] text-muted hover:text-ink">
-          <ChevronLeft className="h-4 w-4" aria-hidden /> Back to Shop
-        </Link>
+        <BackLink href="/shop" label="Back to Shop" className="sm:hidden" />
+        <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Shop", href: "/shop" }, { label: product.name }]} className="hidden sm:block" />
 
         <div className="mt-4 grid gap-8 lg:grid-cols-[1.1fr_1fr] lg:gap-12">
           <div className="aspect-square overflow-hidden rounded-[36px] bg-surface p-3 shadow-soft">

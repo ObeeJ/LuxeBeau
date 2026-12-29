@@ -3,8 +3,9 @@
 import { glideTo } from "@/components/motion/smooth-scroll";
 import { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ChevronLeft, Loader2, Minus, Plus, ShieldCheck, X } from "@/components/icons";
+import { CheckCircle2, Loader2, Minus, Plus, ShieldCheck, X } from "@/components/icons";
 import SiteShell, { Container } from "@/components/site/shell";
+import { BackLink, Breadcrumbs } from "@/components/site/breadcrumbs";
 import { Photo } from "@/components/site/catalog";
 import { EmptyState, FieldError } from "@/components/site/states";
 import { PageHeader } from "@/components/dashboard/widgets";
@@ -260,10 +261,23 @@ export default function CartPage() {
     <SiteShell>
       <Container className="pt-8 md:pt-12">
         {checkout ? (
-          <button onClick={() => setCheckout(false)} className="lb-press inline-flex items-center gap-1 text-[14px] font-medium tracking-[-0.014em] text-muted hover:text-ink">
-            <ChevronLeft className="h-4 w-4" aria-hidden /> Back to Bag
-          </button>
-        ) : null}
+          <div className="mb-2">
+            <BackLink onClick={() => setCheckout(false)} label="Back to Bag" className="sm:hidden" />
+            <Breadcrumbs
+              items={[
+                { label: "Home", href: "/" },
+                { label: "Bag", onClick: () => setCheckout(false) },
+                { label: "Checkout" },
+              ]}
+              className="hidden sm:block"
+            />
+          </div>
+        ) : (
+          <div className="mb-2">
+            <BackLink href="/shop" label="Continue shopping" className="sm:hidden" />
+            <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Bag" }]} className="hidden sm:block" />
+          </div>
+        )}
         <PageHeader title={checkout ? "Checkout" : "Your bag"} subtitle={checkout ? undefined : `${count} item${count === 1 ? "" : "s"}`} />
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[1.5fr_1fr] lg:gap-10">

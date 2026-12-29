@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowRight } from "@/components/icons";
+import { BackLink, Breadcrumbs } from "@/components/site/breadcrumbs";
 import { PageHeader, Panel, RecordList, StatusPill } from "@/components/dashboard/widgets";
 import { PayOrder } from "@/components/dashboard/pay-order";
 import { Hold } from "@/components/dashboard/order-row";
@@ -36,9 +36,13 @@ export default function OrderDetailPage() {
   }
 
   const back = (
-    <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-[14px] tracking-[-0.014em] text-muted underline-offset-4 hover:text-ink hover:underline">
-      <ArrowRight className="h-4 w-4 rotate-180" aria-hidden /> Back to your orders
-    </Link>
+    <div>
+      <BackLink href="/dashboard" label="Back to your orders" className="sm:hidden" />
+      <Breadcrumbs
+        items={[{ label: "Account", href: "/dashboard" }, { label: "Orders", href: "/dashboard" }, { label: `#${id.slice(0, 8)}` }]}
+        className="hidden sm:block"
+      />
+    </div>
   );
 
   if (q.isLoading) {

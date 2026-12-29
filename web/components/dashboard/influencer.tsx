@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ChevronRight, Copy, Loader2, Plus, X } from "@/components/icons";
 import { Panel, RecordList, Figures } from "@/components/dashboard/widgets";
+import { BackLink } from "@/components/site/breadcrumbs";
 import { EmptyState, FieldError, LoadError } from "@/components/site/states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -93,9 +94,7 @@ function CommissionsPanel({ pkg, onBack }: { pkg: InfluencerPackage; onBack: () 
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-3">
-        <button type="button" onClick={onBack} className="text-[14px] text-muted hover:text-ink focus-visible:outline-none">
-          ← Back
-        </button>
+        <BackLink onClick={onBack} label="Back" />
         <h2 className="text-[16px] font-semibold">{pkg.influencer_name} — commissions</h2>
       </div>
 

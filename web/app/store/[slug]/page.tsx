@@ -1,10 +1,10 @@
 "use client";
 
 import { use, useMemo, useState } from "react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, Package, ShieldCheck, Star } from "@/components/icons";
+import { Package, ShieldCheck, Star } from "@/components/icons";
 import SiteShell, { Container } from "@/components/site/shell";
+import { BackLink, Breadcrumbs } from "@/components/site/breadcrumbs";
 import { ProductCard } from "@/components/site/catalog";
 import { Segmented } from "@/components/site/filters";
 import { StoreReviews } from "@/components/site/target-reviews";
@@ -56,9 +56,8 @@ export default function StorePage({ params }: { params: Promise<{ slug: string }
   return (
     <SiteShell>
       <Container className="pb-16 pt-5 md:pt-8">
-        <Link href="/shop" className="inline-flex items-center gap-1 text-[14px] tracking-[-0.014em] text-muted hover:text-ink">
-          <ChevronLeft className="h-4 w-4" aria-hidden /> Shop
-        </Link>
+        <BackLink href="/shop" label="Back to Shop" className="sm:hidden" />
+        <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Shop", href: "/shop" }, { label: brand }]} className="hidden sm:block" />
 
         <section className="relative mt-4 overflow-hidden rounded-[32px] bg-gradient-to-br from-brand-deep to-brand text-surface" aria-label="Store profile">
           {cover && (

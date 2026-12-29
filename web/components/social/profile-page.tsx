@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { BadgeCheck, ExternalLink, MessageCircle } from "@/components/icons";
+import { BackLink, Breadcrumbs } from "@/components/site/breadcrumbs";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadError } from "@/components/site/states";
@@ -90,6 +91,10 @@ export function ProfilePage({ handle }: { handle: string }) {
 
   return (
     <div className="mx-auto max-w-[935px]">
+      <div className="mb-5">
+        <BackLink href="/" label="Back" className="sm:hidden" />
+        <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: `@${p.social_handle || handle}` }]} className="hidden sm:block" />
+      </div>
       {/* ── Header ── */}
       <div className="flex gap-6 sm:gap-10">
         <Avatar src={p.avatar_url || undefined} name={p.name} size="lg" />

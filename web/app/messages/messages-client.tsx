@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Loader2, Send } from "@/components/icons";
 import SiteShell, { Container, initials } from "@/components/site/shell";
+import { BackLink } from "@/components/site/breadcrumbs";
 import { EmptyState, LoadError } from "@/components/site/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -194,8 +195,9 @@ export default function MessagesClient() {
           "flex w-full flex-col border-r border-hairline bg-surface md:w-80 md:shrink-0",
           activeConvId && "hidden md:flex",
         )}>
-          <div className="flex h-14 items-center border-b border-hairline px-4">
+          <div className="flex h-14 items-center justify-between border-b border-hairline px-4">
             <h1 className="text-[16px] font-semibold">Messages</h1>
+            <BackLink href="/dashboard" label="Account" />
           </div>
           <div className="flex-1 overflow-y-auto">
             {convs.isLoading ? (
@@ -223,10 +225,7 @@ export default function MessagesClient() {
           {activeConvId ? (
             <>
               <div className="flex h-14 shrink-0 items-center gap-3 border-b border-hairline px-4">
-                <button type="button" onClick={() => setActiveConvId(null)}
-                  className="text-[14px] text-muted hover:text-ink md:hidden">
-                  ← Back
-                </button>
+                <BackLink onClick={() => setActiveConvId(null)} label="Back" className="md:hidden" />
                 <h2 className="truncate text-[16px] font-semibold">
                   {(convs.data ?? []).find(c => c.id === activeConvId)?.other_name || "New message"}
                 </h2>

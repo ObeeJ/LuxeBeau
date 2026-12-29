@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Container } from "@/components/site/shell";
+import { BackLink, Breadcrumbs } from "@/components/site/breadcrumbs";
 import { Button } from "@/components/ui/button";
 import { useAuthModal } from "@/components/auth/auth-dialog";
 
@@ -19,6 +20,13 @@ export function PartnerFrame({
 }) {
   return (
     <Container className="pt-8 md:pt-12">
+      <div className="mb-5">
+        <BackLink href="/dashboard" label="Back to Account" className="sm:hidden" />
+        <Breadcrumbs
+          items={[{ label: "Home", href: "/" }, { label: "Account", href: "/dashboard" }, { label: title }]}
+          className="hidden sm:block"
+        />
+      </div>
       <div className="grid gap-8 lg:grid-cols-[1fr_1.2fr] lg:gap-14">
         <div className="lg:pt-2">
           <h1 className="t-display">{title}</h1>

@@ -17,7 +17,8 @@ describe("PartnerFrame", () => {
       </PartnerFrame>,
     );
 
-    expect(screen.getByText("Sell on LuxeBeau")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sell on LuxeBeau" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toBeInTheDocument();
     expect(screen.getByText("Zero upfront listing fees.")).toBeInTheDocument();
     expect(screen.getByText("Automatic trust settlements on delivery.")).toBeInTheDocument();
     expect(screen.getByText("Reach shoppers nationwide.")).toBeInTheDocument();

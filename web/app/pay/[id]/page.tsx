@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2, ShieldCheck } from "@/components/icons";
 import SiteShell, { Container } from "@/components/site/shell";
+import { BackLink, Breadcrumbs } from "@/components/site/breadcrumbs";
 import { FieldError, LoadError } from "@/components/site/states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -119,6 +120,10 @@ export default function PayLinkPage({ params }: { params: Promise<{ id: string }
   return (
     <SiteShell>
       <Container className="pt-10">
+        <div className="mx-auto mb-4 max-w-md">
+          <BackLink href="/" label="Back to LuxeBeau" className="sm:hidden" />
+          <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Payment link" }]} className="hidden sm:block" />
+        </div>
         <div className="mx-auto max-w-md rounded-[32px] bg-surface p-6 shadow-soft sm:p-8">
           <p className="text-[13px] font-medium text-muted">{link.seller} is asking for payment</p>
           <h1 className="t-display mt-1 break-words text-[22px]">{link.title}</h1>
