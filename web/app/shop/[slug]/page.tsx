@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/button";
 import { useProduct, useProducts } from "@/lib/queries";
 import { formatNaira } from "@/lib/format";
 import { useCart } from "@/lib/cart";
+import { canShop } from "@/lib/roles";
+import { useAuth } from "@/lib/store";
 
 export default function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
@@ -23,6 +25,7 @@ export default function ProductPage({ params }: { params: Promise<{ slug: string
   const listed = products.find(p => p.slug === slug || p.id === slug);
   const product = one.data === undefined ? listed : one.data;
   const { add } = useCart();
+  const shopper = useAuth(s => canShop(s.user?.role));
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
 
@@ -95,7 +98,7 @@ export default function ProductPage({ params }: { params: Promise<{ slug: string
               </span>
             </div>
 
-            <div className="mt-6 flex items-center gap-3">
+            {shopper ? <div className="mt-6 flex items-center gap-3">
               <div className="flex h-12 shrink-0 items-center rounded-full border border-hairline bg-surface px-1.5 shadow-pill" role="group" aria-label="Quantity">
                 <button
                   onClick={() => setQty(q => Math.max(1, q - 1))}
@@ -133,7 +136,11 @@ export default function ProductPage({ params }: { params: Promise<{ slug: string
                   {soldOut ? "Sold out" : `Add to bag · ${formatNaira(lineTotal)}`}
                 </Button>
               )}
-            </div>
+            </div> : (
+              <p role="status" className="mt-6 rounded-2xl bg-brand-wash p-3 text-[13px] leading-snug text-brand-deep">
+                This is a staff account, so it can&apos;t buy. Use a separate account to shop.
+              </p>
+            )}
 
             <p className="mt-3 text-[12px] tracking-[-0.017em] text-muted">
               Delivery is set by the seller and shown at checkout.

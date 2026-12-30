@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Heart, ScanLine, Search, Star } from "@/components/icons";
 import { type Artisan, type Product } from "@/lib/api";
 import { formatNaira } from "@/lib/format";
+import { canShop } from "@/lib/roles";
+import { useAuth } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { ScanDialog } from "@/components/site/scan-dialog";
 
@@ -114,6 +116,7 @@ export function ProductCard({
   }, [added]);
 
   const soldOut = product.stock <= 0;
+  const shopper = useAuth(s => canShop(s.user?.role));
 
   return (
     <article className="group relative flex flex-col">
@@ -123,7 +126,7 @@ export function ProductCard({
         </Link>
 
         {/* Add: always visible on phones, slides in over the photo on hover elsewhere; purple once added. */}
-        <button
+        {shopper && <button
           type="button"
           disabled={soldOut}
           onClick={(e) => {
@@ -150,7 +153,7 @@ export function ProductCard({
           ) : (
             "Add"
           )}
-        </button>
+        </button>}
 
         {product.badge && (
           <span className="absolute left-2 top-2 rounded-full bg-surface/90 px-2.5 py-1 text-[12px] font-medium tracking-[-0.017em] shadow-pill">

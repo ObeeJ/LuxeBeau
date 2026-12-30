@@ -9,6 +9,7 @@ import { Segmented } from "@/components/site/filters";
 import { Home, LayoutGrid, MapPin, Store } from "@/components/icons";
 import { EmptyState, LoadError } from "@/components/site/states";
 import { Button } from "@/components/ui/button";
+import { InviteButton } from "@/components/site/invite";
 import { PageHeader } from "@/components/dashboard/widgets";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useArtisans } from "@/lib/queries";
@@ -141,7 +142,7 @@ export default function ServicesContent({ initialArtisans, fetchedAt }: Props) {
               title="The first chairs are open"
               action={
                 <>
-                  <Button asChild size="lg"><Link href="/partnership/artisan">Join as an artisan</Link></Button>
+                  <InviteButton to="artisan">Join as an artisan</InviteButton>
                   <Button asChild size="lg" variant="outline"><Link href="/shop">Browse the shop</Link></Button>
                 </>
               }

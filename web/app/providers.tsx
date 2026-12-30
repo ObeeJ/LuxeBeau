@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { MotionConfig } from "framer-motion";
 import { ToastProvider } from "@/components/ui/slide-in-notifications";
 import { SmoothScroll } from "@/components/motion/smooth-scroll";
@@ -9,10 +9,14 @@ import { AuthDialog } from "@/components/auth/auth-dialog";
 import { fetchSessionUser } from "@/lib/queries";
 import { useAuth } from "@/lib/store";
 import { hasSessionHint } from "@/lib/session-hint";
+import { watchSession } from "@/lib/session-sync";
 
 /* Resolves the cookie session once on load so every page knows who is
    signed in without storing credentials in the browser. */
 function SessionSync() {
+  const client = useQueryClient();
+  // Before the check below, so its answer is noticed too.
+  useEffect(() => watchSession({ client, fetchUser: fetchSessionUser, reload: () => window.location.reload() }), [client]);
   useEffect(() => {
     let active = true;
     // Never signed in on this browser: skip the two failing requests.

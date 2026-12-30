@@ -12,6 +12,8 @@ import {
 } from "@/components/icons";
 import { useFeaturedAds, useRecordAdClick } from "@/lib/queries";
 import { type FeaturedAd } from "@/lib/api";
+import { canJoin, isPartner } from "@/lib/roles";
+import { useAuth } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 /* Shown while nobody has booked the spotlight: an open invitation, never a
@@ -38,6 +40,7 @@ const OPEN_SPOT: FeaturedAd = {
 export function FeaturedSpotlight() {
   const { data: adsData } = useFeaturedAds(6);
   const clickMutation = useRecordAdClick();
+  const role = useAuth(s => s.user?.role);
 
   const ads = adsData && adsData.length > 0 ? adsData : [OPEN_SPOT];
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -170,22 +173,22 @@ export function FeaturedSpotlight() {
 
           {/* Action row */}
           <div className="flex flex-wrap items-center justify-between gap-4 pt-1.5">
-            <Link
-              href={activeAd.link_url}
+            {(!open || canJoin(role) || isPartner(role)) && <Link
+              href={open && isPartner(role) ? "/advertise" : activeAd.link_url}
               onClick={() => handleClick(activeAd)}
               className="lb-press inline-flex h-13 items-center gap-2 rounded-full bg-brand px-8 text-[15px] font-semibold text-surface shadow-glow hover:bg-brand-deep transition-all duration-200"
             >
-              <span>{open ? "Start selling" : isStorefront ? "Explore Storefront" : "Shop Featured Product"}</span>
+              <span>{open ? (isPartner(role) ? "Claim this spot" : "Start selling") : isStorefront ? "Explore Storefront" : "Shop Featured Product"}</span>
               <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
+            </Link>}
 
-            <Link
+            {(canJoin(role) || (isPartner(role) && !open)) && <Link
               href="/advertise"
               className="lb-press inline-flex h-13 items-center gap-2 rounded-full border border-hairline bg-surface px-6 text-[14px] font-semibold text-ink shadow-pill hover:bg-canvas transition-colors duration-150"
             >
               <Megaphone className="h-4 w-4 text-brand" aria-hidden />
               Feature your brand
-            </Link>
+            </Link>}
           </div>
         </div>
       </div>

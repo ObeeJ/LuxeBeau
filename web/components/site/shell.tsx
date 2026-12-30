@@ -1,6 +1,6 @@
 "use client";
 
-import { homeFor } from "@/lib/roles";
+import { canShop, homeFor } from "@/lib/roles";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -25,6 +25,9 @@ const NAV: NavItem[] = [
   { href: "/cart", label: "Bag", icon: ShoppingBag, match: p => p.startsWith("/cart") },
   { href: "/dashboard", label: "Account", icon: Package, match: p => p.startsWith("/dashboard") || p.startsWith("/partnership") },
 ];
+
+/** Staff can't buy, so they have no bag. */
+const navFor = (role?: string) => (canShop(role) ? NAV : NAV.filter(i => i.href !== "/cart"));
 
 export function initials(name: string) {
   return name.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase();
@@ -89,7 +92,7 @@ function SideRail() {
         <LuxeBeauMark size={44} className="text-surface" />
       </Link>
       <nav className="my-auto flex flex-col items-center gap-1 rounded-full bg-surface p-2 shadow-soft">
-        {NAV.map(item => {
+        {navFor(mounted ? role : undefined).map(item => {
           const active = item.match(pathname);
           const Icon = item.icon;
           const isBag = item.href === "/cart";
@@ -184,7 +187,7 @@ function MobileTabBar() {
       aria-label="Primary mobile"
     >
       <div className="flex h-16 items-stretch justify-around">
-        {NAV.map(item => {
+        {navFor(mounted ? role : undefined).map(item => {
           const active = item.match(pathname);
           const Icon = item.icon;
           const isBag = item.href === "/cart";

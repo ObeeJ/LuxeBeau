@@ -15,6 +15,7 @@ import { HeroCard } from "@/components/site/home/hero-card";
 import { FeaturedSpotlight } from "@/components/site/home/featured-spotlight";
 import { EscrowStrip } from "@/components/site/home/escrow-strip";
 import { JoinRow } from "@/components/site/home/join-row";
+import { InviteButton } from "@/components/site/invite";
 import { CategoryGrid, EditCards } from "@/components/site/home/explore";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,8 @@ import { brandSlug } from "@/lib/slug";
 import { ARTISAN_COVER } from "@/lib/photos";
 import { type Product, type Artisan } from "@/lib/api";
 import { useCart } from "@/lib/cart";
+import { canJoin } from "@/lib/roles";
+import { useAuth } from "@/lib/store";
 
 const RAIL_ITEM =
   "w-[44vw] max-w-[190px] shrink-0 snap-start sm:w-[170px] lg:w-[calc((100%-70px)/6)] lg:max-w-none";
@@ -40,6 +43,7 @@ interface Props {
 
 export default function HomeContent({ initialProducts, initialArtisans, fetchedAt }: Props) {
   const { add } = useCart();
+  const joinable = useAuth(s => canJoin(s.user?.role));
 
   // Seed React Query with server data — no client fetch fires on first load.
   const products = useProducts("", initialProducts, fetchedAt);
@@ -188,12 +192,12 @@ export default function HomeContent({ initialProducts, initialArtisans, fetchedA
             title="The shelves are being filled"
             action={
               <>
-                <Button asChild size="lg"><Link href="/partnership/seller">Open your shop</Link></Button>
+                <InviteButton to="seller">Open your shop</InviteButton>
                 <Button asChild size="lg" variant="outline"><Link href="/buyer-protection">See how buying works</Link></Button>
               </>
             }
           >
-            Every seller is checked before they can list, so the first products take a little time. Do you sell beauty? Be one of the first here.
+            Every seller is checked before they can list, so the first products take a little time.{joinable && " Do you sell beauty? Be one of the first here."}
           </EmptyState>
         )}
 
@@ -272,7 +276,7 @@ export default function HomeContent({ initialProducts, initialArtisans, fetchedA
               size="page"
               art="mirror"
               title="The first chairs are open"
-              action={<Button asChild size="lg"><Link href="/partnership/artisan">Join as an artisan</Link></Button>}
+              action={<InviteButton to="artisan">Join as an artisan</InviteButton>}
             >
               Braiders, barbers and makeup artists appear here once we have approved them. Set your hours and clients can book you.
             </EmptyState>
@@ -289,9 +293,11 @@ export default function HomeContent({ initialProducts, initialArtisans, fetchedA
           )}
         </section>
 
-        <section aria-label="Partner with LuxeBeau">
-          <JoinRow />
-        </section>
+        {joinable && (
+          <section aria-label="Partner with LuxeBeau">
+            <JoinRow />
+          </section>
+        )}
       </Container>
     </SiteShell>
   );

@@ -9,6 +9,7 @@ import { Container } from "@/components/site/shell";
 import { CategoryPill, ProductCard, SearchBar } from "@/components/site/catalog";
 import { CardSkeletonGrid, EmptyState, LoadError } from "@/components/site/states";
 import { Button } from "@/components/ui/button";
+import { InviteButton } from "@/components/site/invite";
 import { PageHeader } from "@/components/dashboard/widgets";
 import { Cascade } from "@/components/motion/cascade";
 import { allCategories } from "@/lib/categories";
@@ -162,7 +163,7 @@ export default function ShopContent({ initialAll, fetchedAt }: Props) {
               title="The shelves are being filled"
               action={
                 <>
-                  <Button asChild size="lg"><Link href="/partnership/seller">Open your shop</Link></Button>
+                  <InviteButton to="seller">Open your shop</InviteButton>
                   <Button asChild size="lg" variant="outline"><Link href="/services">Find an artisan</Link></Button>
                 </>
               }

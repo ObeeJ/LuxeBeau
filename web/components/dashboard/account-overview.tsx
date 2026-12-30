@@ -1,4 +1,4 @@
-import { homeFor } from "@/lib/roles";
+import { canShop, homeFor, isPartner } from "@/lib/roles";
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, MapPin, Pencil, Phone, ShieldCheck, ShoppingBag } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -37,7 +37,7 @@ export function AccountOverview({ user, walletNGN, walletLoading, onEdit }: Prop
 
   return (
     <div className="space-y-3.5">
-      <div className="grid gap-3.5 md:grid-cols-[1.35fr_1fr]">
+      <div className={canShop(user.role) ? "grid gap-3.5 md:grid-cols-[1.35fr_1fr]" : ""}>
         <div className="flex flex-col justify-between gap-6 rounded-[26px] bg-canvas p-5 sm:p-6">
           <div className="flex items-center gap-4">
             {/* Initials with the logo's second ring behind them. */}
@@ -58,7 +58,7 @@ export function AccountOverview({ user, walletNGN, walletLoading, onEdit }: Prop
           </div>
         </div>
 
-        <div className="relative flex min-h-[168px] flex-col justify-between overflow-hidden rounded-[26px] bg-brand p-5 text-surface sm:p-6">
+        {canShop(user.role) && <div className="relative flex min-h-[168px] flex-col justify-between overflow-hidden rounded-[26px] bg-brand p-5 text-surface sm:p-6">
           <span aria-hidden className="absolute -bottom-14 -right-6 h-40 w-40 rounded-full border-[16px] border-surface/15" />
           <span aria-hidden className="absolute -bottom-14 right-14 h-40 w-40 rounded-full border-[16px] border-surface/10" />
           <p className="relative text-[14px] font-semibold tracking-[-0.014em]">Wallet balance</p>
@@ -68,9 +68,9 @@ export function AccountOverview({ user, walletNGN, walletLoading, onEdit }: Prop
             ) : (
               <p className="text-[36px] font-extrabold leading-none tracking-[-0.045em] tabular-nums">{walletNGN === undefined ? "Unavailable" : formatNaira(walletNGN)}</p>
             )}
-            <p className="mt-2 max-w-[26ch] text-[13px] leading-snug tracking-[-0.014em] text-surface/85">Refunds land here, ready for your next order.</p>
+            <p className="mt-2 max-w-[26ch] text-[13px] leading-snug tracking-[-0.014em] text-surface/85">{isPartner(user.role) ? "Your earnings and refunds land here." : "Refunds land here, ready for your next order."}</p>
           </div>
-        </div>
+        </div>}
       </div>
 
       <div className="grid gap-3.5 sm:grid-cols-2">

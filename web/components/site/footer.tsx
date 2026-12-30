@@ -1,5 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import { LuxeBeauLogo } from "@/components/site/logo";
+import { homeFor, isPartner } from "@/lib/roles";
+import { useAuth } from "@/lib/store";
 
 const columns = [
   {
@@ -29,10 +33,22 @@ const columns = [
   },
 ];
 
+/* The middle column invites newcomers. Partners and staff are already in, so it
+   leads to their own place instead. */
+function columnsFor(role?: string) {
+  const own = isPartner(role)
+    ? { title: "Your business", links: [{ label: role === "seller" ? "Seller studio" : "Artisan studio", href: homeFor(role) }, { label: "Feature your brand", href: "/advertise" }] }
+    : role === "admin"
+      ? { title: "Staff", links: [{ label: "Admin centre", href: homeFor(role) }] }
+      : null;
+  return own ? columns.map(c => (c.title === "Get started" ? own : c)) : columns;
+}
+
 /* Frameless footer: no box, border or band, it sits directly on the page background
    (no cities, no app stores, clean brand mark). */
 export default function SiteFooter() {
   const currentYear = new Date().getFullYear();
+  const role = useAuth(s => s.user?.role);
 
   return (
     <footer className="mt-20 text-ink overflow-hidden">
@@ -51,7 +67,7 @@ export default function SiteFooter() {
           </p>
         </div>
 
-        {columns.map((col) => (
+        {columnsFor(role).map((col) => (
           <nav key={col.title} aria-label={col.title}>
             <h3 className="text-[13px] font-bold uppercase tracking-wider text-ink">
               {col.title}

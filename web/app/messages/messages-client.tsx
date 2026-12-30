@@ -9,6 +9,7 @@ import { BackLink } from "@/components/site/breadcrumbs";
 import { EmptyState, LoadError } from "@/components/site/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { homeFor } from "@/lib/roles";
 import { useAuth } from "@/lib/store";
 import {
   markRead,
@@ -197,7 +198,7 @@ export default function MessagesClient() {
         )}>
           <div className="flex h-14 items-center justify-between border-b border-hairline px-4">
             <h1 className="text-[16px] font-semibold">Messages</h1>
-            <BackLink href="/dashboard" label="Account" />
+            <BackLink href={homeFor(user.role)} label="Account" />
           </div>
           <div className="flex-1 overflow-y-auto">
             {convs.isLoading ? (

@@ -4,6 +4,8 @@
 const { SITE, check, finish, launch, sleep, Person, call, need, join, joinAdmin, artisanForm } = require("./people.cjs");
 const ROLES = ["guest", "buyer", "seller", "artisan", "admin"];
 const ANY = ["buyer", "seller", "artisan", "admin"];
+// Staff look after the shop; they never buy, book, review or pay in it.
+const CUSTOMERS = ["buyer", "seller", "artisan"];
 
 const RULES = [
   [/ \/admin\//, ["admin"]],
@@ -12,6 +14,8 @@ const RULES = [
   [/ \/me\/(uploads|promotions|storefront|wallet)/, ["seller", "artisan"]],
   [/^POST \/escrows$/, ["seller", "artisan"]],
   [/ \/bookings\/[^/]+\/(complete|no-show)/, ["artisan", "admin"]],
+  [/^POST \/(bookings|orders|orders\/quote|reviews)$/, CUSTOMERS],
+  [/^POST \/escrows\/[^/]+\/(claim|verify|fund)$/, CUSTOMERS],
   [/ \/(me|bookings|orders|reviews|escrows|wallets)(\/|$)/, ANY],
   [/^GET \/auth\/me$/, ANY],
 ];
@@ -47,7 +51,7 @@ const allowedFor = key => (key === "GET /reviews" ? ROLES : RULES.find(([re]) =>
   console.log(`${routes.length} routes, ${tried} attempts`);
 
   // ── the pages
-  const TABS = { guest: ["Account", "Trust"], buyer: ["Account", "Trust", "Messages"], seller: ["Account", "Trust", "Messages", "Seller studio"], artisan: ["Account", "Trust", "Messages", "Artisan studio"], admin: ["Account", "Trust", "Messages", "Admin"] };
+  const TABS = { guest: ["Account", "Trust"], buyer: ["Account", "Trust", "Messages"], seller: ["Account", "Trust", "Messages", "Seller studio"], artisan: ["Account", "Trust", "Messages", "Artisan studio"], admin: ["Messages", "Admin"] };
   const HOME = { buyer: "/dashboard", seller: "/dashboard/seller", artisan: "/dashboard/artisan", admin: "/dashboard/admin" };
   const SEES = {
     "/dashboard": { guest: /Sign in to see/, buyer: /Hi, Bola/, seller: /Hi, Sade/, artisan: /Hi, Amina/, admin: /Hi, Rita/ },

@@ -11,6 +11,7 @@ import { EmptyState, LoadError } from "@/components/site/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { AccountOverview } from "@/components/dashboard/account-overview";
+import { canShop } from "@/lib/roles";
 import { useAuth } from "@/lib/store";
 import { useMyBookings, useMyOrders, useUpdateProfile, useWallet } from "@/lib/queries";
 import { lagosToday } from "@/lib/format";
@@ -55,11 +56,14 @@ function BookingGroup({ title, list }: { title: string; list: MyBooking[] }) {
 export default function DashboardHome() {
   const user = useAuth(s => s.user);
   const status = useAuth(s => s.status);
-  const [tab, setTab] = useState<Tab>("orders");
+  const [picked, setTab] = useState<Tab>("orders");
+  // Staff only have their own details here: they never buy, book or hold money.
+  const shopper = canShop(user?.role);
+  const tab: Tab = shopper ? picked : "account";
 
-  /* Everyone can shop, so partners and staff keep this page for what they bought
+  /* Partners shop too, so they keep this page for what they bought
      and booked. Signing in still takes them to their own studio first. */
-  const enabled = Boolean(user);
+  const enabled = Boolean(user) && shopper;
   const orders = useMyOrders(enabled);
   const bookings = useMyBookings(enabled, true);
   const wallet = useWallet(enabled);
@@ -112,9 +116,9 @@ export default function DashboardHome() {
     <div className="space-y-5">
       <PageHeader title={`Hi, ${user.name.split(" ")[0]}`} subtitle={user.email} />
 
-      <ReviewPrompts />
+      {shopper && <ReviewPrompts />}
 
-      <Tabs<Tab>
+      {shopper && <Tabs<Tab>
         value={tab}
         onChange={setTab}
         tabs={[
@@ -123,7 +127,7 @@ export default function DashboardHome() {
           { id: "trust", label: "Trust" },
           { id: "account", label: "Account" },
         ]}
-      />
+      />}
 
       {tab === "orders" && (
         <Panel aria-label="Orders">

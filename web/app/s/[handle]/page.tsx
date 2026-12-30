@@ -20,6 +20,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePublicStorefront } from "@/lib/queries";
 import { useCart } from "@/lib/store";
+import { canShop, homeFor } from "@/lib/roles";
+import { useAuth } from "@/lib/store";
 import { formatNaira } from "@/lib/format";
 import { toProduct } from "@/lib/api";
 
@@ -29,6 +31,7 @@ export default function PublicStorefrontPage() {
   const handle = typeof params?.handle === "string" ? params.handle : "";
   const { data, isLoading, isError } = usePublicStorefront(handle);
   const { count: cartCount } = useCart();
+  const role = useAuth(s => s.user?.role);
 
   // Redirect if handle was renamed (301 history mapping)
   useEffect(() => {
@@ -133,13 +136,13 @@ export default function PublicStorefrontPage() {
 
           <div className="flex items-center gap-3">
             {isOwner && (
-              <Link href="/dashboard/seller">
+              <Link href={homeFor(role)}>
                 <span className="hidden sm:inline-flex rounded-full bg-brand/10 text-brand px-3 py-1 text-xs font-semibold">
                   Storefront Owner (Edit)
                 </span>
               </Link>
             )}
-            <Link
+            {canShop(role) && <Link
               href="/cart"
               className="relative flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-surface/80 hover:bg-muted/20 transition-all text-foreground"
               aria-label="View Shopping Bag"
@@ -153,7 +156,7 @@ export default function PublicStorefrontPage() {
                   {cartCount}
                 </span>
               )}
-            </Link>
+            </Link>}
           </div>
         </div>
       </header>
