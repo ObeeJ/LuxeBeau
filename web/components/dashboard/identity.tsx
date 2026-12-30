@@ -43,13 +43,13 @@ export function IdentityPanel() {
                   useAuth.getState().updateUser({ kyc_status: r.kyc_status });
                   setValue("");
                 },
-                onError: err => setError(getFriendlyErrorMessage(err, "Verification failed. Check the number and try again.")),
+                onError: err => setError(getFriendlyErrorMessage(err, "We couldn't send this for review. Check the number and try again.")),
               },
             );
           }}
         >
           <p className="text-[14px] tracking-[-0.014em] text-muted">
-            Partners verify their identity before payouts. The number goes to our verification partner and is never stored.
+            Our team reviews every partner before their first withdrawal. Enter your number to ask for a review. We don&apos;t keep the number.
           </p>
           <div className="mt-4 flex flex-wrap items-end gap-3">
             <label className="w-28">
@@ -65,7 +65,7 @@ export function IdentityPanel() {
             </label>
             <Button type="submit" disabled={submit.isPending}>
               {submit.isPending && <Loader2 className="animate-spin" aria-hidden />}
-              Verify
+              Send for review
             </Button>
           </div>
           <FieldError>{error}</FieldError>

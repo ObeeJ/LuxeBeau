@@ -119,7 +119,7 @@ export function Withdraw({ onVerify }: { onVerify?: () => void }) {
     return (
       <Panel title="Withdraw">
         <p className="max-w-prose text-[14px] text-muted">
-          Verify your identity before you can withdraw money to a bank account. It only takes a minute.
+          Verify your identity before you can withdraw money to a bank account. Our team reviews each request.
         </p>
         {onVerify && <Button className="mt-4" onClick={onVerify}>Go to identity verification</Button>}
       </Panel>

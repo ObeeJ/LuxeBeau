@@ -12,7 +12,7 @@ export default function PrivacyPage() {
           <li>Your name, email address and phone number when you sign up.</li>
           <li>Delivery address and phone number when you place an order.</li>
           <li>Your orders, bookings and messages about disputes.</li>
-          <li>If you choose to verify your identity: the ID number you submit (for example NIN or BVN) and the result of the check.</li>
+          <li>If you ask us to verify your identity: that you asked, and the result. We don&apos;t keep the ID number you enter (for example NIN or BVN).</li>
           <li>Photos that sellers and artisans upload for their listings.</li>
         </ul>
       </section>
