@@ -188,7 +188,7 @@ export const userSchema = z.object({
 export type User = z.infer<typeof userSchema>;
 
 /* ── Admin console: user governance ── */
-export const adminUsersResponseSchema = z.object({ users: z.array(userSchema).nullish() });
+export const adminUsersResponseSchema = z.object({ users: z.array(userSchema).nullish(), total: z.number().optional() });
 export const adminUserResponseSchema = z.object({ user: userSchema });
 
 /* POST /auth/login | /auth/verify-email | /auth/google | /auth/refresh,
@@ -351,6 +351,7 @@ export type ApiProduct = z.infer<typeof apiProductSchema>;
 
 export const productsResponseSchema = z.object({
   products: z.array(apiProductSchema),
+  total: z.number().optional(),
 });
 export const productResponseSchema = z.object({ product: apiProductSchema });
 
@@ -528,7 +529,7 @@ export const apiOrderSchema = z.object({
     )
     .nullish(),
 });
-export const ordersResponseSchema = z.object({ orders: z.array(apiOrderSchema).nullish() });
+export const ordersResponseSchema = z.object({ orders: z.array(apiOrderSchema).nullish(), total: z.number().optional() });
 
 export interface MyOrder {
   id: string;
@@ -665,7 +666,7 @@ export const apiBookingSchema = z.object({
   artisan: z.object({ studio: z.string().nullish(), user: z.object({ name: z.string().nullish() }).nullish() }).nullish(),
   buyer: z.object({ name: z.string().nullish() }).nullish(),
 });
-export const bookingsResponseSchema = z.object({ bookings: z.array(apiBookingSchema).nullish() });
+export const bookingsResponseSchema = z.object({ bookings: z.array(apiBookingSchema).nullish(), total: z.number().optional() });
 
 export interface MyBooking {
   id: string;
@@ -754,7 +755,7 @@ export const claimTrustLink = (id: string) =>
 export const verifyTrustLink = (id: string, reference: string) =>
   apiFetch(`/escrows/${encodeURIComponent(id)}/verify`, escrowResponseSchema, { method: "POST", body: { reference } }).then(r => r.escrow);
 
-export const adminEscrowsResponseSchema = z.object({ escrows: z.array(escrowSchema).nullish() });
+export const adminEscrowsResponseSchema = z.object({ escrows: z.array(escrowSchema).nullish(), total: z.number().optional() });
 
 export interface Escrow {
   id: string;

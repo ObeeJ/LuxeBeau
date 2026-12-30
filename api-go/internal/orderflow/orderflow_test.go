@@ -302,7 +302,7 @@ func TestSellerSeesOnlyTheirOwnPayout(t *testing.T) {
 	e := setup(t, "orderflow_sellerview")
 	o := e.placeOrder(t)
 
-	sales, err := e.sellers.ListSales(context.Background(), sellerA)
+	sales, err := e.sellers.ListSales(context.Background(), sellerA, nil)
 	if err != nil || len(sales) != 1 {
 		t.Fatalf("sales = %d, err %v", len(sales), err)
 	}
@@ -315,7 +315,7 @@ func TestSellerSeesOnlyTheirOwnPayout(t *testing.T) {
 		t.Error("a seller's view names a seller")
 	}
 
-	list, err := e.orders.ListMyOrders(context.Background(), buyerID)
+	list, err := e.orders.ListMyOrders(context.Background(), buyerID, nil)
 	if err != nil || len(list) != 1 || list[0].ID != o.ID || len(list[0].Holds) != 2 {
 		t.Fatalf("buyer's orders = %+v, err %v", list, err)
 	}
@@ -584,7 +584,7 @@ func (r *orderRepo) GetOrderByID(ctx context.Context, id string) (*domain.Order,
 	err := r.db.First(&o, "id = ?", id).Error
 	return &o, err
 }
-func (r *orderRepo) ListOrdersByBuyer(ctx context.Context, buyerID string) ([]domain.Order, error) {
+func (r *orderRepo) ListOrdersByBuyer(ctx context.Context, buyerID string, _ *domain.Page) ([]domain.Order, error) {
 	var list []domain.Order
 	err := r.db.Preload("Items").Where("buyer_id = ?", buyerID).Find(&list).Error
 	return list, err

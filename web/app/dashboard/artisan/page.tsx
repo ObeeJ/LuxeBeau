@@ -1,5 +1,6 @@
 "use client";
 
+import { ShowMore } from "@/components/dashboard/show-more";
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -111,7 +112,7 @@ function ArtisanDashboard() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: "bookings", label: "Bookings", count: list.length },
+          { id: "bookings", label: "Bookings", count: bookings.total ?? 0 },
           { id: "services", label: "Services", count: artisan?.services.length },
           { id: "availability", label: "Availability" },
           { id: "storefront", label: "Storefront" },
@@ -156,6 +157,7 @@ function ArtisanDashboard() {
               )}
               {upcoming.length > 0 && <Panel title="Upcoming"><RecordList>{upcoming.map(b => <BookingRow key={b.id} booking={b} viewer="artisan" />)}</RecordList></Panel>}
               {past.length > 0 && <Panel title="Past"><RecordList>{past.map(b => <BookingRow key={b.id} booking={b} viewer="artisan" />)}</RecordList></Panel>}
+              <ShowMore list={bookings} />
             </>
           )}
         </div>

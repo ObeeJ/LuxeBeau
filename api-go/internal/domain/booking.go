@@ -95,9 +95,9 @@ func (a *Artisan) FindService(name string) (ArtisanService, bool) {
 
 type Booking struct {
 	ID          string    `gorm:"type:varchar(50);primaryKey" json:"id"` // BK-XXXXXX
-	BuyerID     string    `gorm:"type:uuid;not null" json:"buyer_id"`
+	BuyerID     string    `gorm:"type:uuid;not null;index" json:"buyer_id"`
 	Buyer       User      `gorm:"foreignKey:BuyerID" json:"buyer"`
-	ArtisanID   uint      `gorm:"not null" json:"artisan_id"`
+	ArtisanID   uint      `gorm:"not null;index" json:"artisan_id"`
 	Artisan     Artisan   `gorm:"foreignKey:ArtisanID" json:"artisan"`
 	ServiceName string    `gorm:"type:varchar(255);not null" json:"service_name" binding:"required"`
 	BookingDate time.Time `gorm:"type:date;not null" json:"booking_date" binding:"required"`
@@ -106,7 +106,7 @@ type Booking struct {
 	Address     string    `gorm:"type:text" json:"address"`                              // client address for home visits
 	Amount      int64     `gorm:"type:bigint;not null" json:"amount" binding:"required"` // stored in Kobo
 	Status      string    `gorm:"type:varchar(20);default:'pending'" json:"status"`      // pending, confirmed, completed, cancelled, no_show
-	CreatedAt   time.Time `json:"created_at"`
+	CreatedAt   time.Time `gorm:"index" json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 
 	// PolicyHours is the cancellation notice the artisan required when this
@@ -154,8 +154,8 @@ var CancelWindowChoices = []int{0, 12, 24, 48, 72}
 type BookingRepository interface {
 	CreateBooking(ctx context.Context, booking *Booking) error
 	GetBookingByID(ctx context.Context, id string) (*Booking, error)
-	ListBookingsByBuyer(ctx context.Context, buyerID string) ([]Booking, error)
-	ListBookingsByArtisan(ctx context.Context, artisanID uint) ([]Booking, error)
+	ListBookingsByBuyer(ctx context.Context, buyerID string, page *Page) ([]Booking, error)
+	ListBookingsByArtisan(ctx context.Context, artisanID uint, page *Page) ([]Booking, error)
 	GetArtisanByID(ctx context.Context, id uint) (*Artisan, error)
 	GetArtisanByUserID(ctx context.Context, userID string) (*Artisan, error)
 	ListArtisans(ctx context.Context, specialty, location string) ([]Artisan, error)
@@ -181,7 +181,7 @@ type BookingService interface {
 	// CompleteBooking and MarkNoShow close a confirmed booking after its start time.
 	CompleteBooking(ctx context.Context, bookingID, actorID string, admin bool) (*Booking, error)
 	MarkNoShow(ctx context.Context, bookingID, actorID string, admin bool) (*Booking, error)
-	ListMyBookings(ctx context.Context, userID string, asClient bool) ([]Booking, error)
+	ListMyBookings(ctx context.Context, userID string, asClient bool, page *Page) ([]Booking, error)
 	OnboardArtisan(ctx context.Context, userID string, artisan *Artisan) (*Artisan, error)
 	OnboardSeller(ctx context.Context, userID string, cacNumber string) error
 	GetArtisanByUserID(ctx context.Context, userID string) (*Artisan, error)

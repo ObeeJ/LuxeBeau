@@ -45,12 +45,13 @@ func (h *Handler) ListUsers(c *gin.Context) {
 		b := v == "true"
 		f.Verified = &b
 	}
-	users, err := h.service.ListUsers(c.Request.Context(), f)
+	page := response.PageFrom(c)
+	users, err := h.service.ListUsers(c.Request.Context(), f, page)
 	if err != nil {
 		response.InternalError(c, "Failed to fetch users")
 		return
 	}
-	response.OK(c, gin.H{"users": users})
+	response.List(c, "users", users, page)
 }
 
 func (h *Handler) GetUser(c *gin.Context) {
@@ -138,30 +139,33 @@ func (h *Handler) DeleteUser(c *gin.Context) {
 }
 
 func (h *Handler) ListProducts(c *gin.Context) {
-	products, err := h.service.ListProducts(c.Request.Context(), c.Query("jurisdiction"))
+	page := response.PageFrom(c)
+	products, err := h.service.ListProducts(c.Request.Context(), c.Query("jurisdiction"), page)
 	if err != nil {
 		response.InternalError(c, "Failed to fetch products")
 		return
 	}
-	response.OK(c, gin.H{"products": products})
+	response.List(c, "products", products, page)
 }
 
 func (h *Handler) ListOrders(c *gin.Context) {
-	orders, err := h.service.ListOrders(c.Request.Context())
+	page := response.PageFrom(c)
+	orders, err := h.service.ListOrders(c.Request.Context(), page)
 	if err != nil {
 		response.InternalError(c, "Failed to fetch orders")
 		return
 	}
-	response.OK(c, gin.H{"orders": orders})
+	response.List(c, "orders", orders, page)
 }
 
 func (h *Handler) ListBookings(c *gin.Context) {
-	bookings, err := h.service.ListBookings(c.Request.Context())
+	page := response.PageFrom(c)
+	bookings, err := h.service.ListBookings(c.Request.Context(), page)
 	if err != nil {
 		response.InternalError(c, "Failed to fetch bookings")
 		return
 	}
-	response.OK(c, gin.H{"bookings": bookings})
+	response.List(c, "bookings", bookings, page)
 }
 
 func (h *Handler) DeleteProduct(c *gin.Context) {

@@ -292,6 +292,7 @@ func main() {
 	r.Use(middleware.CORS(splitList(envOrDefault("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"))))
 	// After CORS so a browser can still read the 413 message.
 	r.Use(middleware.BodyLimit(middleware.DefaultBodyLimit))
+	r.Use(middleware.Deadline(25*time.Second, "/me/messages/stream"))
 
 	// ── Health Check ────────────────────────────────────────
 	// The commit Render built, so anyone can check which version is really live.

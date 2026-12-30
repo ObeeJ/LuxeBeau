@@ -17,8 +17,8 @@ func NewService(repo Repository, logger *slog.Logger) *Service {
 	return &Service{repo: repo, logger: logger}
 }
 
-func (s *Service) ListUsers(ctx context.Context, f UserFilter) ([]domain.User, error) {
-	return s.repo.ListUsers(ctx, f)
+func (s *Service) ListUsers(ctx context.Context, f UserFilter, page *domain.Page) ([]domain.User, error) {
+	return s.repo.ListUsers(ctx, f, page)
 }
 
 func (s *Service) GetUser(ctx context.Context, id string) (*domain.User, error) {
@@ -113,18 +113,18 @@ func (s *Service) DeleteUser(ctx context.Context, actorID, id string) error {
 	return s.repo.DeleteUser(ctx, id)
 }
 
-func (s *Service) ListProducts(ctx context.Context, jurisdiction string) ([]domain.Product, error) {
-	return s.repo.ListProducts(ctx, jurisdiction)
+func (s *Service) ListProducts(ctx context.Context, jurisdiction string, page *domain.Page) ([]domain.Product, error) {
+	return s.repo.ListProducts(ctx, jurisdiction, page)
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, id uint) error {
 	return s.repo.DeleteProduct(ctx, id)
 }
 
-func (s *Service) ListOrders(ctx context.Context) ([]domain.Order, error) {
-	return s.repo.ListOrders(ctx)
+func (s *Service) ListOrders(ctx context.Context, page *domain.Page) ([]domain.Order, error) {
+	return s.repo.ListOrders(ctx, page)
 }
 
-func (s *Service) ListBookings(ctx context.Context) ([]domain.Booking, error) {
-	return s.repo.ListBookings(ctx)
+func (s *Service) ListBookings(ctx context.Context, page *domain.Page) ([]domain.Booking, error) {
+	return s.repo.ListBookings(ctx, page)
 }

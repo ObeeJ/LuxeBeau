@@ -231,7 +231,7 @@ func (s *bookingService) ConfirmBooking(ctx context.Context, bookingID, actorID 
 
 // ListMyBookings returns an artisan's incoming bookings, or the bookings the
 // user made. Artisans are clients too: asClient asks for the ones they made.
-func (s *bookingService) ListMyBookings(ctx context.Context, userID string, asClient bool) ([]domain.Booking, error) {
+func (s *bookingService) ListMyBookings(ctx context.Context, userID string, asClient bool, page *domain.Page) ([]domain.Booking, error) {
 	// The artisan lookup goes through the service's db handle so the
 	// repository port stays frozen. Someone who has since become a seller
 	// keeps their old profile but is no longer an artisan.
@@ -241,7 +241,7 @@ func (s *bookingService) ListMyBookings(ctx context.Context, userID string, asCl
 		err = s.db.WithContext(ctx).Where("user_id = ? AND user_id IN (?)", userID, s.db.Model(&domain.User{}).Select("id").Where("role = ?", "artisan")).First(&artisan).Error
 	}
 	if err == nil {
-		list, err := s.repo.ListBookingsByArtisan(ctx, artisan.ID)
+		list, err := s.repo.ListBookingsByArtisan(ctx, artisan.ID, page)
 		if err != nil {
 			return nil, err
 		}
@@ -250,7 +250,7 @@ func (s *bookingService) ListMyBookings(ctx context.Context, userID string, asCl
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, err
 	}
-	list, err := s.repo.ListBookingsByBuyer(ctx, userID)
+	list, err := s.repo.ListBookingsByBuyer(ctx, userID, page)
 	if err != nil {
 		return nil, err
 	}

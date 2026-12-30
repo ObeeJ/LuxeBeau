@@ -31,9 +31,9 @@ func (r *gormOrderRepository) GetOrderByID(ctx context.Context, id string) (*dom
 	return &order, nil
 }
 
-func (r *gormOrderRepository) ListOrdersByBuyer(ctx context.Context, buyerID string) ([]domain.Order, error) {
+func (r *gormOrderRepository) ListOrdersByBuyer(ctx context.Context, buyerID string, page *domain.Page) ([]domain.Order, error) {
 	var orders []domain.Order
-	if err := r.db.WithContext(ctx).Preload("Items.Product").Where("buyer_id = ?", buyerID).Order("created_at DESC").Find(&orders).Error; err != nil {
+	if err := page.Find(r.db.WithContext(ctx).Preload("Items.Product").Where("buyer_id = ?", buyerID), "created_at DESC, id DESC", &orders); err != nil {
 		return nil, err
 	}
 	return orders, nil

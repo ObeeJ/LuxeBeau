@@ -1,5 +1,6 @@
 "use client";
 
+import { ShowMore } from "@/components/dashboard/show-more";
 import { useState } from "react";
 import Link from "next/link";
 import { PageHeader, Panel, RecordList, Tabs } from "@/components/dashboard/widgets";
@@ -122,8 +123,8 @@ export default function DashboardHome() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: "orders", label: "Orders", count: orders.data?.length },
-          { id: "bookings", label: "Bookings", count: bookings.data?.length },
+          { id: "orders", label: "Orders", count: orders.total },
+          { id: "bookings", label: "Bookings", count: bookings.total },
           { id: "trust", label: "Trust" },
           { id: "account", label: "Account" },
         ]}
@@ -140,6 +141,7 @@ export default function DashboardHome() {
               When you buy something, you can follow it here from payment to your door.
             </EmptyState>
           ) : (
+            <>
             <RecordList>
               {ordersList.map(o => {
                 const progress = orderProgress(o);
@@ -154,6 +156,8 @@ export default function DashboardHome() {
                 );
               })}
             </RecordList>
+            <ShowMore list={orders} />
+            </>
           )}
         </Panel>
       )}
@@ -174,6 +178,7 @@ export default function DashboardHome() {
             <>
               <BookingGroup title="Upcoming" list={upcoming} />
               <BookingGroup title="Past" list={past} />
+              <ShowMore list={bookings} />
             </>
           )}
         </div>

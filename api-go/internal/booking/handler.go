@@ -142,12 +142,13 @@ func (h *BookingHandler) CreateBooking(c *gin.Context) {
 
 func (h *BookingHandler) ListMyBookings(c *gin.Context) {
 	userID, _ := c.Get("userID")
-	bookings, err := h.service.ListMyBookings(c.Request.Context(), userID.(string), c.Query("as") == "client")
+	page := response.PageFrom(c)
+	bookings, err := h.service.ListMyBookings(c.Request.Context(), userID.(string), c.Query("as") == "client", page)
 	if err != nil {
 		response.InternalError(c, "Failed to fetch bookings")
 		return
 	}
-	response.OK(c, gin.H{"bookings": bookings})
+	response.List(c, "bookings", bookings, page)
 }
 
 func (h *BookingHandler) ListArtisans(c *gin.Context) {

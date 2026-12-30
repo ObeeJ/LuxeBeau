@@ -33,16 +33,16 @@ type UserUpdate struct {
 }
 
 type Repository interface {
-	ListUsers(ctx context.Context, f UserFilter) ([]domain.User, error)
+	ListUsers(ctx context.Context, f UserFilter, page *domain.Page) ([]domain.User, error)
 	GetUser(ctx context.Context, id string) (*domain.User, error)
 	UpdateUser(ctx context.Context, id string, u UserUpdate) (*domain.User, error)
 	DeleteUser(ctx context.Context, id string) error
 	GetArtisanByUserID(ctx context.Context, userID string) (*domain.Artisan, error)
 	SetArtisanVerified(ctx context.Context, userID string, verified bool) error
-	ListProducts(ctx context.Context, jurisdiction string) ([]domain.Product, error)
+	ListProducts(ctx context.Context, jurisdiction string, page *domain.Page) ([]domain.Product, error)
 	DeleteProduct(ctx context.Context, id uint) error
-	ListOrders(ctx context.Context) ([]domain.Order, error)
-	ListBookings(ctx context.Context) ([]domain.Booking, error)
+	ListOrders(ctx context.Context, page *domain.Page) ([]domain.Order, error)
+	ListBookings(ctx context.Context, page *domain.Page) ([]domain.Booking, error)
 	ListApplications(ctx context.Context) ([]Application, error)
 }
 
@@ -62,7 +62,7 @@ func NewGormRepository(db *gorm.DB) Repository {
 	return &gormRepository{db: db}
 }
 
-func (r *gormRepository) ListUsers(ctx context.Context, f UserFilter) ([]domain.User, error) {
+func (r *gormRepository) ListUsers(ctx context.Context, f UserFilter, page *domain.Page) ([]domain.User, error) {
 	q := r.db.WithContext(ctx).Model(&domain.User{})
 	if f.Role != "" {
 		q = q.Where("role = ?", f.Role)
@@ -81,7 +81,7 @@ func (r *gormRepository) ListUsers(ctx context.Context, f UserFilter) ([]domain.
 		q = q.Where("LOWER(name) LIKE LOWER(?) OR LOWER(email) LIKE LOWER(?)", like, like)
 	}
 	var users []domain.User
-	if err := q.Order("created_at DESC").Find(&users).Error; err != nil {
+	if err := page.Find(q, "created_at DESC, id DESC", &users); err != nil {
 		return nil, err
 	}
 	return users, nil
@@ -184,12 +184,12 @@ func (r *gormRepository) SetArtisanVerified(ctx context.Context, userID string, 
 	return r.db.WithContext(ctx).Model(&domain.Artisan{}).Where("user_id = ?", userID).Update("verified", verified).Error
 }
 
-func (r *gormRepository) ListProducts(ctx context.Context, jurisdiction string) ([]domain.Product, error) {
+func (r *gormRepository) ListProducts(ctx context.Context, jurisdiction string, page *domain.Page) ([]domain.Product, error) {
 	// Jurisdiction scoping for products is best-effort until products carry a
 	// seller link; today it is a no-op filter that returns the full catalogue.
 	_ = jurisdiction
 	var products []domain.Product
-	if err := r.db.WithContext(ctx).Order("created_at DESC").Find(&products).Error; err != nil {
+	if err := page.Find(r.db.WithContext(ctx), "created_at DESC, id DESC", &products); err != nil {
 		return nil, err
 	}
 	return products, nil
@@ -199,17 +199,26 @@ func (r *gormRepository) DeleteProduct(ctx context.Context, id uint) error {
 	return domain.DeleteProduct(ctx, r.db, id)
 }
 
-func (r *gormRepository) ListOrders(ctx context.Context) ([]domain.Order, error) {
+// latest is how many orders or bookings are sent when no page is asked for.
+const latest = 200
+
+func (r *gormRepository) ListOrders(ctx context.Context, page *domain.Page) ([]domain.Order, error) {
+	if page == nil {
+		page = &domain.Page{Number: 1, Size: latest}
+	}
 	var orders []domain.Order
-	if err := r.db.WithContext(ctx).Preload("Items").Order("created_at DESC").Limit(200).Find(&orders).Error; err != nil {
+	if err := page.Find(r.db.WithContext(ctx).Preload("Items"), "created_at DESC, id DESC", &orders); err != nil {
 		return nil, err
 	}
 	return orders, nil
 }
 
-func (r *gormRepository) ListBookings(ctx context.Context) ([]domain.Booking, error) {
+func (r *gormRepository) ListBookings(ctx context.Context, page *domain.Page) ([]domain.Booking, error) {
+	if page == nil {
+		page = &domain.Page{Number: 1, Size: latest}
+	}
 	var bookings []domain.Booking
-	if err := r.db.WithContext(ctx).Preload("Artisan").Preload("Buyer").Order("created_at DESC").Limit(200).Find(&bookings).Error; err != nil {
+	if err := page.Find(r.db.WithContext(ctx).Preload("Artisan").Preload("Buyer"), "created_at DESC, id DESC", &bookings); err != nil {
 		return nil, err
 	}
 	return bookings, nil

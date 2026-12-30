@@ -7,8 +7,8 @@ import (
 
 type OrderItem struct {
 	ID        uint    `gorm:"primaryKey;autoIncrement" json:"id"`
-	OrderID   string  `gorm:"type:varchar(50);not null" json:"order_id"`
-	ProductID uint    `gorm:"not null" json:"product_id"`
+	OrderID   string  `gorm:"type:varchar(50);not null;index" json:"order_id"`
+	ProductID uint    `gorm:"not null;index" json:"product_id"`
 	Product   Product `gorm:"foreignKey:ProductID" json:"product"`
 	Qty       int     `gorm:"type:integer;not null" json:"qty"`
 	Price     int64   `gorm:"type:bigint;not null" json:"price"` // Price at checkout, in Kobo
@@ -34,7 +34,7 @@ func FulfillmentRank(stage string) int {
 
 type Order struct {
 	ID             string      `gorm:"type:varchar(50);primaryKey" json:"id"` // LB-XXXXXX
-	BuyerID        string      `gorm:"type:uuid;not null" json:"buyer_id"`
+	BuyerID        string      `gorm:"type:uuid;not null;index:idx_orders_buyer_created,priority:1" json:"buyer_id"`
 	Buyer          User        `gorm:"foreignKey:BuyerID" json:"buyer"`
 	Items          []OrderItem `gorm:"foreignKey:OrderID;constraint:OnDelete:CASCADE" json:"items"`
 	Subtotal       int64       `gorm:"type:bigint;not null" json:"subtotal"`
@@ -60,7 +60,7 @@ type Order struct {
 	Phone          string      `gorm:"type:varchar(20);not null" json:"phone"`
 	// StockReturnedAt is set when an order nobody paid for gave its goods back.
 	StockReturnedAt *time.Time `gorm:"index" json:"-"`
-	CreatedAt      time.Time   `json:"created_at"`
+	CreatedAt      time.Time   `gorm:"index;index:idx_orders_buyer_created,priority:2" json:"created_at"`
 	UpdatedAt      time.Time   `json:"updated_at"`
 	// Holds are the escrows holding this order's money, one per seller. They
 	// are loaded on demand and never stored on the order.
@@ -70,7 +70,7 @@ type Order struct {
 type OrderRepository interface {
 	CreateOrder(ctx context.Context, order *Order) error
 	GetOrderByID(ctx context.Context, id string) (*Order, error)
-	ListOrdersByBuyer(ctx context.Context, buyerID string) ([]Order, error)
+	ListOrdersByBuyer(ctx context.Context, buyerID string, page *Page) ([]Order, error)
 	UpdatePaymentStatus(ctx context.Context, id string, status string) error
 	UpdateShippingStatus(ctx context.Context, id string, status string) error
 }
@@ -87,7 +87,7 @@ type OrderService interface {
 		Qty       int  `json:"qty"`
 	}, city, payMethod string) (*OrderPrice, error)
 	GetOrderDetails(ctx context.Context, orderID string) (*Order, error)
-	ListMyOrders(ctx context.Context, buyerID string) ([]Order, error)
+	ListMyOrders(ctx context.Context, buyerID string, page *Page) ([]Order, error)
 	// ConfirmPayment applies a verified payment-provider notification.
 	ConfirmPayment(ctx context.Context, n PaymentNotice) (PaymentOutcome, error)
 	// VerifyPayment queries the payment gateway directly as a fallback to confirm an order.

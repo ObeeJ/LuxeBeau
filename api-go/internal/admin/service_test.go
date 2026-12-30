@@ -40,7 +40,7 @@ func TestListUsers_FiltersByRole(t *testing.T) {
 	seedUser(t, db, "s1", "seller", "active")
 	seedUser(t, db, "a1", "artisan", "active")
 
-	got, err := s.ListUsers(context.Background(), UserFilter{Role: "seller"})
+	got, err := s.ListUsers(context.Background(), UserFilter{Role: "seller"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

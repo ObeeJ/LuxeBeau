@@ -1,5 +1,6 @@
 import { readReferral } from "@/lib/referral";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { orderKey, orderPlaced } from "@/lib/order-key";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import {
   adminEscrowsResponseSchema,
@@ -40,6 +41,7 @@ import {
   type Artisan,
   type DeliveryInput,
   type LoginInput,
+  type MyBooking,
   type Product,
   type RegisterInput,
   type User,
@@ -137,25 +139,76 @@ export function useArtisan(slug: string) {
 
 /* ── Customer dashboard queries (protected) ── */
 
-export function useMyOrders(enabled: boolean) {
-  return useQuery({
-    queryKey: ["me", "orders"],
+/* Long lists arrive a page at a time. `data` is the rows loaded so far, in the
+   same shape as a plain list; `total` is how many there are altogether. */
+const PAGE_SIZE = 50;
+
+export interface ListPage<T> { rows: T[]; total: number | null }
+
+/* The next page to ask for, or undefined when everything is here. An API that
+   doesn't send a total has already sent the whole list. */
+export function nextPage<T>(last: ListPage<T>, pages: ListPage<T>[]) {
+  if (last.total === null || last.rows.length === 0) return undefined;
+  return pages.reduce((n, p) => n + p.rows.length, 0) < last.total ? pages.length + 1 : undefined;
+}
+
+/* A new row can push an old one onto the next page, so it may arrive twice. */
+export function joinPages<T extends { id: string }>(pages: ListPage<T>[]) {
+  return [...new Map(pages.flatMap(p => p.rows).map(row => [row.id, row])).values()];
+}
+
+const pagePath = (path: string, page: number, size = PAGE_SIZE) =>
+  `${path}${path.includes("?") ? "&" : "?"}page=${page}&limit=${size}`;
+
+function usePagedList<T extends { id: string }>(queryKey: unknown[], enabled: boolean, load: (page: number) => Promise<ListPage<T>>) {
+  const query = useInfiniteQuery({
+    queryKey,
     enabled,
-    queryFn: async () => {
-      const data = await apiFetch("/me/orders", ordersResponseSchema, {});
-      return (data.orders ?? []).map(toMyOrder);
-    },
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => load(pageParam),
+    getNextPageParam: (last, pages) => nextPage(last, pages),
+    select: d => ({ rows: joinPages(d.pages), total: d.pages[d.pages.length - 1]?.total ?? null }),
+  });
+  return {
+    data: query.data?.rows,
+    total: query.data ? query.data.total ?? query.data.rows.length : undefined,
+    isLoading: query.isLoading,
+    isError: query.isError && !query.data,
+    refetch: query.refetch,
+    hasMore: query.hasNextPage,
+    loadMore: () => { void query.fetchNextPage(); },
+    loadingMore: query.isFetchingNextPage,
+    moreFailed: query.isFetchNextPageError,
+  };
+}
+
+export function useMyOrders(enabled: boolean) {
+  return usePagedList(["me", "orders"], enabled, async page => {
+    const data = await apiFetch(pagePath("/me/orders", page), ordersResponseSchema, {});
+    return { rows: (data.orders ?? []).map(toMyOrder), total: data.total ?? null };
   });
 }
 
 /* `asClient` is for people who also take bookings: the ones they made themselves. */
 export function useMyBookings(enabled: boolean, asClient = false) {
+  return usePagedList(["me", "bookings", asClient ? "client" : "own"], enabled, async page => {
+    const data = await apiFetch(pagePath(asClient ? "/me/bookings?as=client" : "/me/bookings", page, 100), bookingsResponseSchema, {});
+    return { rows: (data.bookings ?? []).map(toMyBooking), total: data.total ?? null };
+  });
+}
+
+/* Every one of the artisan's bookings, for adding up what they earned. Only the
+   Earnings tab needs them all, so only it pays for loading them. */
+export function useAllMyBookings() {
   return useQuery({
-    queryKey: ["me", "bookings", asClient ? "client" : "own"],
-    enabled,
+    queryKey: ["me", "bookings", "all"],
     queryFn: async () => {
-      const data = await apiFetch(asClient ? "/me/bookings?as=client" : "/me/bookings", bookingsResponseSchema, {});
-      return (data.bookings ?? []).map(toMyBooking);
+      const pages: ListPage<MyBooking>[] = [];
+      for (let page: number | undefined = 1; page; page = nextPage(pages[pages.length - 1], pages)) {
+        const data: z.infer<typeof bookingsResponseSchema> = await apiFetch(pagePath("/me/bookings", page, 100), bookingsResponseSchema, {});
+        pages.push({ rows: (data.bookings ?? []).map(toMyBooking), total: data.total ?? null });
+      }
+      return joinPages(pages);
     },
   });
 }
@@ -189,13 +242,9 @@ export function useMyProducts(enabled: boolean) {
 }
 
 export function useMySales(enabled: boolean) {
-  return useQuery({
-    queryKey: ["me", "sales"],
-    enabled,
-    queryFn: async () => {
-      const data = await apiFetch("/me/sales", ordersResponseSchema, {});
-      return (data.orders ?? []).map(toMyOrder);
-    },
+  return usePagedList(["me", "sales"], enabled, async page => {
+    const data = await apiFetch(pagePath("/me/sales", page), ordersResponseSchema, {});
+    return { rows: (data.orders ?? []).map(toMyOrder), total: data.total ?? null };
   });
 }
 
@@ -297,13 +346,9 @@ export const useMarkDelivered = () => useEscrowAction("delivered");
 
 export function useAdminEscrows(state: string, enabled = true) {
   const qs = state && state !== "all" ? `?state=${state}` : "";
-  return useQuery({
-    queryKey: ["admin", "escrows", state],
-    enabled,
-    queryFn: async () => {
-      const data = await apiFetch(`/admin/escrows${qs}`, adminEscrowsResponseSchema, {});
-      return (data.escrows ?? []).map(toEscrow);
-    },
+  return usePagedList(["admin", "escrows", state], enabled, async page => {
+    const data = await apiFetch(pagePath(`/admin/escrows${qs}`, page), adminEscrowsResponseSchema, {});
+    return { rows: (data.escrows ?? []).map(toEscrow), total: data.total ?? null };
   });
 }
 
@@ -329,13 +374,9 @@ export function useAdminUsers(filter: AdminUserFilter, enabled = true) {
   const qs = new URLSearchParams(
     Object.entries(filter).filter(([, v]) => v && v !== "all") as [string, string][],
   ).toString();
-  return useQuery({
-    queryKey: ["admin", "users", filter],
-    enabled,
-    queryFn: async () => {
-      const data = await apiFetch(`/admin/users${qs ? `?${qs}` : ""}`, adminUsersResponseSchema, {});
-      return data.users ?? [];
-    },
+  return usePagedList(["admin", "users", filter], enabled, async page => {
+    const data = await apiFetch(pagePath(`/admin/users${qs ? `?${qs}` : ""}`, page), adminUsersResponseSchema, {});
+    return { rows: data.users ?? [], total: data.total ?? null };
   });
 }
 
@@ -505,6 +546,7 @@ export function useCreateOrder() {
     mutationFn: (payload: OrderPayload) =>
       apiFetch("/orders", orderResultSchema, {
         method: "POST",
+        headers: { "Idempotency-Key": orderKey(payload) },
         body: {
           items: payload.items,
           address: payload.delivery.address,
@@ -516,6 +558,7 @@ export function useCreateOrder() {
         },
       }),
     onSuccess: () => {
+      orderPlaced();
       qc.invalidateQueries({ queryKey: ["me"] });
       qc.invalidateQueries({ queryKey: ["products"] });
     },
@@ -647,35 +690,23 @@ export const useMarkNoShow = () =>
 
 /* ── Admin: marketplace records (GET /admin/orders|bookings|products) ── */
 export function useAdminOrders(enabled: boolean) {
-  return useQuery({
-    queryKey: ["admin", "orders"],
-    enabled,
-    queryFn: async () => {
-      const data = await apiFetch("/admin/orders", ordersResponseSchema, {});
-      return (data.orders ?? []).map(toMyOrder);
-    },
+  return usePagedList(["admin", "orders"], enabled, async page => {
+    const data = await apiFetch(pagePath("/admin/orders", page), ordersResponseSchema, {});
+    return { rows: (data.orders ?? []).map(toMyOrder), total: data.total ?? null };
   });
 }
 
 export function useAdminBookings(enabled: boolean) {
-  return useQuery({
-    queryKey: ["admin", "bookings"],
-    enabled,
-    queryFn: async () => {
-      const data = await apiFetch("/admin/bookings", bookingsResponseSchema, {});
-      return (data.bookings ?? []).map(toMyBooking);
-    },
+  return usePagedList(["admin", "bookings"], enabled, async page => {
+    const data = await apiFetch(pagePath("/admin/bookings", page), bookingsResponseSchema, {});
+    return { rows: (data.bookings ?? []).map(toMyBooking), total: data.total ?? null };
   });
 }
 
 export function useAdminProducts(enabled: boolean) {
-  return useQuery({
-    queryKey: ["admin", "products"],
-    enabled,
-    queryFn: async () => {
-      const data = await apiFetch("/admin/products", productsResponseSchema, {});
-      return data.products.map(toProduct);
-    },
+  return usePagedList(["admin", "products"], enabled, async page => {
+    const data = await apiFetch(pagePath("/admin/products", page), productsResponseSchema, {});
+    return { rows: (data.products ?? []).map(toProduct), total: data.total ?? null };
   });
 }
 

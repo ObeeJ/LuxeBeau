@@ -1,12 +1,14 @@
 package order
 
 import (
+	"cmp"
 	"context"
 	crand "crypto/rand"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"gorm.io/gorm"
@@ -45,8 +47,10 @@ func (s *orderService) QuoteCheckout(ctx context.Context, items []struct {
 		// Same rule as checkout: only products from approved sellers.
 		if err := s.db.WithContext(ctx).
 			Where("seller_id IN (?)", domain.SellersOnSale(s.db.Model(&domain.User{}).Select("id"))).
-			First(&prod, item.ProductID).Error; err != nil {
+			First(&prod, item.ProductID).Error; errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, fmt.Errorf("product %d not found", item.ProductID)
+		} else if err != nil {
+			return nil, fmt.Errorf("load item %d: %w", item.ProductID, err)
 		}
 		subtotal += prod.Price * int64(item.Qty)
 		sellerSet[prod.SellerID] = struct{}{}
@@ -68,6 +72,17 @@ func (s *orderService) CreateCheckout(ctx context.Context, buyerID string, items
 	Qty       int  `json:"qty"`
 }, address, city, state, phone, payMethod string) (*domain.Order, error) {
 
+	// Every checkout locks products in the same order. Otherwise two buyers with
+	// the same items in a different order wait on each other until the database
+	// kills one. Sort a copy: the caller's bag is not ours to rearrange.
+	items = slices.Clone(items)
+	slices.SortStableFunc(items, func(a, b struct {
+		ProductID uint `json:"product_id"`
+		Qty       int  `json:"qty"`
+	}) int {
+		return cmp.Compare(a.ProductID, b.ProductID)
+	})
+
 	var order *domain.Order
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var orderItems []domain.OrderItem
@@ -85,8 +100,10 @@ func (s *orderService) CreateCheckout(ctx context.Context, buyerID string, items
 			// Only products from admin-approved sellers can be bought.
 			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 				Where("seller_id IN (?)", domain.SellersOnSale(tx.Model(&domain.User{}).Select("id"))).
-				First(&prod, item.ProductID).Error; err != nil {
+				First(&prod, item.ProductID).Error; errors.Is(err, gorm.ErrRecordNotFound) {
 				return fmt.Errorf("product %d not found", item.ProductID)
+			} else if err != nil {
+				return fmt.Errorf("load item %d: %w", item.ProductID, err)
 			}
 			if prod.Stock < item.Qty {
 				return fmt.Errorf("insufficient stock for %s (available: %d, requested: %d)", prod.Name, prod.Stock, item.Qty)
@@ -211,8 +228,8 @@ func (s *orderService) GetOrderDetails(ctx context.Context, orderID string) (*do
 	return &list[0], nil
 }
 
-func (s *orderService) ListMyOrders(ctx context.Context, buyerID string) ([]domain.Order, error) {
-	orders, err := s.orderRepo.ListOrdersByBuyer(ctx, buyerID)
+func (s *orderService) ListMyOrders(ctx context.Context, buyerID string, page *domain.Page) ([]domain.Order, error) {
+	orders, err := s.orderRepo.ListOrdersByBuyer(ctx, buyerID, page)
 	if err != nil {
 		return nil, err
 	}
@@ -239,7 +256,7 @@ func (s *orderService) attachHolds(ctx context.Context, orders []domain.Order) e
 	}
 	if err := s.db.WithContext(ctx).Table("escrows").
 		Select("escrows.*, users.name AS seller_name").
-		Joins("LEFT JOIN users ON CAST(users.id AS TEXT) = CAST(escrows.payee_id AS TEXT)").
+		Joins("LEFT JOIN users ON users.id = escrows.payee_id").
 		Where("escrows.kind = ? AND escrows.reference IN ?", domain.EscrowKindOrder, ids).
 		Order("escrows.created_at").
 		Scan(&rows).Error; err != nil {

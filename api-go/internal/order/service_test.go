@@ -27,7 +27,7 @@ func (m *mockOrderRepo) GetOrderByID(ctx context.Context, id string) (*domain.Or
 	return &order, err
 }
 
-func (m *mockOrderRepo) ListOrdersByBuyer(ctx context.Context, buyerID string) ([]domain.Order, error) {
+func (m *mockOrderRepo) ListOrdersByBuyer(ctx context.Context, buyerID string, _ *domain.Page) ([]domain.Order, error) {
 	var orders []domain.Order
 	err := m.db.Where("buyer_id = ?", buyerID).Find(&orders).Error
 	return orders, err

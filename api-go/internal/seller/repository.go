@@ -22,7 +22,7 @@ type Repository interface {
 	UpdateProduct(ctx context.Context, p *domain.Product) error
 	DeleteProduct(ctx context.Context, id uint) error
 	SlugTaken(ctx context.Context, slug string) (bool, error)
-	ListSales(ctx context.Context, sellerID string) ([]domain.Order, error)
+	ListSales(ctx context.Context, sellerID string, page *domain.Page) ([]domain.Order, error)
 	Fulfil(ctx context.Context, sellerID, orderID, stage, note string, at time.Time) (*Fulfilment, error)
 	ListDeliveryZones(ctx context.Context, sellerID string) ([]domain.DeliveryZone, error)
 	UpsertDeliveryZones(ctx context.Context, sellerID string, zones []domain.DeliveryZone) error
@@ -76,31 +76,27 @@ func (r *gormRepository) SlugTaken(ctx context.Context, slug string) (bool, erro
 // ListSales returns orders that include at least one of the seller's
 // products, newest first. Each order carries only this seller's items, the
 // buyer's name, and (once paid) the delivery details needed to ship.
-func (r *gormRepository) ListSales(ctx context.Context, sellerID string) ([]domain.Order, error) {
-	var ids []string
-	if err := r.db.WithContext(ctx).
-		Model(&domain.OrderItem{}).
-		Joins("JOIN products ON products.id = order_items.product_id").
-		Where("products.seller_id = ?", sellerID).
-		Distinct().
-		Pluck("order_items.order_id", &ids).Error; err != nil {
-		return nil, err
-	}
-	if len(ids) == 0 {
-		return []domain.Order{}, nil
-	}
+func (r *gormRepository) ListSales(ctx context.Context, sellerID string, page *domain.Page) ([]domain.Order, error) {
 	ownItems := func(db *gorm.DB) *gorm.DB {
 		return db.Select("order_items.*").Joins("JOIN products ON products.id = order_items.product_id").
 			Where("products.seller_id = ?", sellerID)
 	}
-	var orders []domain.Order
-	if err := r.db.WithContext(ctx).
+	withOwnItems := r.db.Model(&domain.OrderItem{}).Select("order_items.order_id").
+		Joins("JOIN products ON products.id = order_items.product_id").
+		Where("products.seller_id = ?", sellerID)
+	orders := []domain.Order{}
+	if err := page.Find(r.db.WithContext(ctx).
 		Preload("Items", ownItems).Preload("Items.Product").
 		Preload("Buyer", func(db *gorm.DB) *gorm.DB { return db.Select("id", "name") }).
-		Where("id IN ?", ids).
-		Order("created_at DESC").
-		Find(&orders).Error; err != nil {
+		Where("id IN (?)", withOwnItems), "created_at DESC, id DESC", &orders); err != nil {
 		return nil, err
+	}
+	if len(orders) == 0 {
+		return orders, nil
+	}
+	ids := make([]string, len(orders))
+	for i := range orders {
+		ids[i] = orders[i].ID
 	}
 	var holds []domain.Escrow
 	if err := r.db.WithContext(ctx).

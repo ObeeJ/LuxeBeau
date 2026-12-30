@@ -35,13 +35,13 @@ func (m *mockBookingRepo) GetBookingByID(ctx context.Context, id string) (*domai
 	return &b, nil
 }
 
-func (m *mockBookingRepo) ListBookingsByBuyer(ctx context.Context, buyerID string) ([]domain.Booking, error) {
+func (m *mockBookingRepo) ListBookingsByBuyer(ctx context.Context, buyerID string, _ *domain.Page) ([]domain.Booking, error) {
 	var bookings []domain.Booking
 	err := m.db.Where("buyer_id = ?", buyerID).Find(&bookings).Error
 	return bookings, err
 }
 
-func (m *mockBookingRepo) ListBookingsByArtisan(ctx context.Context, artisanID uint) ([]domain.Booking, error) {
+func (m *mockBookingRepo) ListBookingsByArtisan(ctx context.Context, artisanID uint, _ *domain.Page) ([]domain.Booking, error) {
 	var bookings []domain.Booking
 	err := m.db.Where("artisan_id = ?", artisanID).Find(&bookings).Error
 	return bookings, err
@@ -375,7 +375,7 @@ func TestSwitchingTradeWaitsForOpenWork(t *testing.T) {
 		t.Fatalf("nothing open, so switching is fine: %v", err)
 	}
 	// Now a seller: the list is what they booked, not their old clients.
-	if list, err := service.ListMyBookings(ctx, a.UserID, false); err != nil || len(list) != 0 {
+	if list, err := service.ListMyBookings(ctx, a.UserID, false, nil); err != nil || len(list) != 0 {
 		t.Fatalf("former artisan still sees %d client bookings (%v)", len(list), err)
 	}
 	// Approved as a seller, their old studio must not become bookable again.
@@ -395,7 +395,7 @@ func TestArtisanSeesBookingsTheyMade(t *testing.T) {
 	made := insertBooking(t, db, other, mine.UserID, domain.BookingPending, start, 24)
 
 	for asClient, want := range map[bool]string{false: incoming.ID, true: made.ID} {
-		list, err := service.ListMyBookings(ctx, mine.UserID, asClient)
+		list, err := service.ListMyBookings(ctx, mine.UserID, asClient, nil)
 		if err != nil || len(list) != 1 || list[0].ID != want {
 			t.Errorf("asClient=%v: got %v (%v)", asClient, list, err)
 		}

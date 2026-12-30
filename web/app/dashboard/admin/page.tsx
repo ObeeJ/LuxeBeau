@@ -1,5 +1,6 @@
 "use client";
 
+import { ShowMore } from "@/components/dashboard/show-more";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { BadgeCheck, Search } from "@/components/icons";
@@ -21,6 +22,7 @@ import {
   useAdminOrders,
   useAdminProducts,
   useAdminUsers,
+  useApplications,
   useDeleteUser,
   useResolveEscrow,
   useUpdateUser,
@@ -59,6 +61,7 @@ export default function AdminDashboard() {
 
   const usersQuery = useAdminUsers({ role, status: userStatus, search }, isAdmin);
   const allUsers = useAdminUsers({}, isAdmin);
+  const applications = useApplications(isAdmin);
   const orders = useAdminOrders(isAdmin);
   const bookings = useAdminBookings(isAdmin);
   const products = useAdminProducts(isAdmin);
@@ -71,8 +74,6 @@ export default function AdminDashboard() {
   const resolveEscrow = useResolveEscrow();
 
   const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
-  const everyone = useMemo(() => allUsers.data ?? [], [allUsers.data]);
-  const awaiting = everyone.filter(u => (u.role === "seller" || u.role === "artisan") && !u.verified && u.status !== "suspended");
 
   if (status === "loading") return <Loading />;
   if (!user || !isAdmin) {
@@ -110,10 +111,10 @@ export default function AdminDashboard() {
 
       <Figures
         items={[
-          { label: "Users", value: allUsers.isLoading ? "—" : String(everyone.length) },
-          { label: "Awaiting approval", value: allUsers.isLoading ? "—" : String(awaiting.length) },
-          { label: "Orders (latest 200)", value: orders.isLoading ? "—" : String(orders.data?.length ?? 0) },
-          { label: "Bookings (latest 200)", value: bookings.isLoading ? "—" : String(bookings.data?.length ?? 0) },
+          { label: "Users", value: String(allUsers.total ?? "—") },
+          { label: "Awaiting approval", value: String(applications.data?.length ?? "—") },
+          { label: "Orders", value: String(orders.total ?? "—") },
+          { label: "Bookings", value: String(bookings.total ?? "—") },
         ]}
       />
 
@@ -121,7 +122,7 @@ export default function AdminDashboard() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: "applications", label: "Applications", count: allUsers.isLoading ? undefined : awaiting.length },
+          { id: "applications", label: "Applications", count: applications.data?.length },
           { id: "users", label: "Users" },
           { id: "orders", label: "Orders" },
           { id: "bookings", label: "Bookings" },
@@ -193,6 +194,7 @@ export default function AdminDashboard() {
               ))}
             </Table>
           )}
+          <ShowMore list={usersQuery} />
         </Panel>
       )}
 
@@ -214,6 +216,7 @@ export default function AdminDashboard() {
               ))}
             </Table>
           )}
+          <ShowMore list={orders} />
         </Panel>
       )}
 
@@ -236,6 +239,7 @@ export default function AdminDashboard() {
               ))}
             </Table>
           )}
+          <ShowMore list={bookings} />
         </Panel>
       )}
 
@@ -266,6 +270,7 @@ export default function AdminDashboard() {
               ))}
             </Table>
           )}
+          <ShowMore list={products} />
         </Panel>
       )}
 
@@ -309,6 +314,7 @@ export default function AdminDashboard() {
               ))}
             </Table>
           )}
+          <ShowMore list={escrows} />
         </Panel>
       )}
     </div>

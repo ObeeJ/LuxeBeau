@@ -269,12 +269,13 @@ func (h *Handler) Dispute(c *gin.Context) {
 // ── Admin oversight ──
 
 func (h *Handler) AdminList(c *gin.Context) {
-	list, err := h.service.List(c.Request.Context(), Filter{State: c.Query("state"), Kind: c.Query("kind")})
+	page := response.PageFrom(c)
+	list, err := h.service.List(c.Request.Context(), Filter{State: c.Query("state"), Kind: c.Query("kind"), Page: page})
 	if err != nil {
 		response.InternalError(c, "Failed to fetch escrows")
 		return
 	}
-	response.OK(c, gin.H{"escrows": list})
+	response.List(c, "escrows", list, page)
 }
 
 type resolveRequest struct {

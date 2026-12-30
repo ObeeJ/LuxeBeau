@@ -170,6 +170,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		// Map internal errors to user-safe messages — never expose stock counts
 		// or product IDs to the client.
 		msg := "Something went wrong placing your order. Please try again."
+		ours := false // the buyer did nothing wrong: we failed
 		switch {
 		case strings.Contains(err.Error(), "insufficient stock"),
 			strings.Contains(err.Error(), "product") && strings.Contains(err.Error(), "not found"):
@@ -178,9 +179,16 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 			msg = "Your wallet balance is too low for this order."
 		case strings.Contains(err.Error(), "invalid quantity"):
 			msg = "Check your bag and delivery details: each item needs a quantity from 1 to 100."
+		default:
+			ours = true
 		}
 		if claimID != 0 {
 			h.releaseIdempotency(c.Request.Context(), claimID) // a failed order must not lock the key
+		}
+		if ours {
+			h.logger.Error("checkout failed", slog.String("request_id", c.GetString(middleware.RequestIDKey)), slog.Any("error", err))
+			response.InternalError(c, msg)
+			return
 		}
 		response.Conflict(c, msg)
 		return
@@ -239,12 +247,13 @@ func (h *OrderHandler) QuoteOrder(c *gin.Context) {
 
 func (h *OrderHandler) ListMyOrders(c *gin.Context) {
 	buyerID, _ := c.Get("userID")
-	orders, err := h.service.ListMyOrders(c.Request.Context(), buyerID.(string))
+	page := response.PageFrom(c)
+	orders, err := h.service.ListMyOrders(c.Request.Context(), buyerID.(string), page)
 	if err != nil {
 		response.InternalError(c, "Failed to fetch orders")
 		return
 	}
-	response.OK(c, gin.H{"orders": orders})
+	response.List(c, "orders", orders, page)
 }
 
 func (h *OrderHandler) GetOrder(c *gin.Context) {

@@ -122,8 +122,8 @@ func (s *Service) DeleteProduct(ctx context.Context, sellerID string, id uint) e
 	return s.repo.DeleteProduct(ctx, id)
 }
 
-func (s *Service) ListSales(ctx context.Context, sellerID string) ([]domain.Order, error) {
-	return s.repo.ListSales(ctx, sellerID)
+func (s *Service) ListSales(ctx context.Context, sellerID string, page *domain.Page) ([]domain.Order, error) {
+	return s.repo.ListSales(ctx, sellerID, page)
 }
 
 // Fulfil records the seller's progress on their items in an order.

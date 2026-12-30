@@ -1,5 +1,6 @@
 "use client";
 
+import { ShowMore } from "@/components/dashboard/show-more";
 import { BusinessProfile } from "@/components/dashboard/business-profile";
 import { brandSlug } from "@/lib/slug";
 import { Suspense, useMemo, useState } from "react";
@@ -118,7 +119,7 @@ function SellerDashboard() {
         items={[
           { label: "Products", value: String(products.length) },
           { label: "Units in stock", value: unitsInStock.toLocaleString("en-NG") },
-          { label: "Orders", value: String(sales.length) },
+          { label: "Orders", value: String(salesQuery.total ?? 0) },
           { label: "Wallet", value: wallet.data ? formatNaira(wallet.data.balanceNGN) : "—" },
         ]}
       />
@@ -128,7 +129,7 @@ function SellerDashboard() {
         onChange={setTab}
         tabs={[
           { id: "products", label: "Products", count: products.length },
-          { id: "orders", label: "Orders", count: sales.length },
+          { id: "orders", label: "Orders", count: salesQuery.total ?? 0 },
           { id: "storefront", label: "Storefront" },
           { id: "delivery", label: "Delivery" },
           { id: "promote", label: "Promote" },
@@ -156,7 +157,7 @@ function SellerDashboard() {
           editHref="/partnership/seller"
           stats={[
             { label: "Products", value: String(products.length) },
-            { label: "Orders", value: String(sales.length) },
+            { label: "Orders", value: String(salesQuery.total ?? 0) },
             { label: "Units in stock", value: unitsInStock.toLocaleString("en-NG") },
           ]}
         />
@@ -217,9 +218,12 @@ function SellerDashboard() {
               We email you when someone buys, and the order appears here ready to send.
             </EmptyState>
           ) : (
-            <RecordList>
-              {sales.map(o => <SaleRow key={o.id} order={o} />)}
-            </RecordList>
+            <>
+              <RecordList>
+                {sales.map(o => <SaleRow key={o.id} order={o} />)}
+              </RecordList>
+              <ShowMore list={salesQuery} />
+            </>
           )}
         </Panel>
       )}

@@ -15,6 +15,7 @@ type Filter struct {
 	PayeeID string
 	State   string
 	Kind    string
+	Page    *domain.Page
 }
 
 type Repository interface {
@@ -64,7 +65,7 @@ func (r *gormRepository) List(ctx context.Context, f Filter) ([]domain.Escrow, e
 		q = q.Where("kind = ?", f.Kind)
 	}
 	var list []domain.Escrow
-	if err := q.Order("created_at DESC").Find(&list).Error; err != nil {
+	if err := f.Page.Find(q, "created_at DESC, id DESC", &list); err != nil {
 		return nil, err
 	}
 	return list, nil

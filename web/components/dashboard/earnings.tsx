@@ -6,13 +6,13 @@ import { EmptyState, LoadError } from "@/components/site/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { computeEarnings, monthChangeText } from "@/lib/earnings";
 import { formatNaira } from "@/lib/format";
-import { useMyBookings, useWallet } from "@/lib/queries";
+import { useAllMyBookings, useWallet } from "@/lib/queries";
 import { useNow } from "@/lib/use-now";
 
 /* The artisan's recorded income from completed bookings. Clients pay the
    artisan directly, so this is NOT wallet money; the wallet is shown apart. */
 export function Earnings({ onWithdraw }: { onWithdraw: () => void }) {
-  const bookings = useMyBookings(true);
+  const bookings = useAllMyBookings();
   const wallet = useWallet(true);
   const now = useNow();
   const e = useMemo(() => computeEarnings(bookings.data ?? [], now), [bookings.data, now]);

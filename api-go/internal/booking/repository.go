@@ -32,17 +32,21 @@ func (r *gormBookingRepository) GetBookingByID(ctx context.Context, id string) (
 	return &b, nil
 }
 
-func (r *gormBookingRepository) ListBookingsByBuyer(ctx context.Context, buyerID string) ([]domain.Booking, error) {
+// openFirst puts bookings still waiting for something ahead of finished ones, so
+// the first page always holds what needs attention.
+const openFirst = "CASE WHEN status IN ('pending','confirmed') THEN 0 ELSE 1 END, created_at DESC, id DESC"
+
+func (r *gormBookingRepository) ListBookingsByBuyer(ctx context.Context, buyerID string, page *domain.Page) ([]domain.Booking, error) {
 	var bookings []domain.Booking
-	if err := r.db.WithContext(ctx).Preload("Artisan").Where("buyer_id = ?", buyerID).Order("created_at DESC").Find(&bookings).Error; err != nil {
+	if err := page.Find(r.db.WithContext(ctx).Preload("Artisan").Where("buyer_id = ?", buyerID), openFirst, &bookings); err != nil {
 		return nil, err
 	}
 	return bookings, nil
 }
 
-func (r *gormBookingRepository) ListBookingsByArtisan(ctx context.Context, artisanID uint) ([]domain.Booking, error) {
+func (r *gormBookingRepository) ListBookingsByArtisan(ctx context.Context, artisanID uint, page *domain.Page) ([]domain.Booking, error) {
 	var bookings []domain.Booking
-	if err := r.db.WithContext(ctx).Preload("Buyer").Where("artisan_id = ?", artisanID).Order("created_at DESC").Find(&bookings).Error; err != nil {
+	if err := page.Find(r.db.WithContext(ctx).Preload("Buyer").Where("artisan_id = ?", artisanID), openFirst, &bookings); err != nil {
 		return nil, err
 	}
 	return bookings, nil

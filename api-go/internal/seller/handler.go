@@ -145,12 +145,13 @@ func (h *Handler) DeleteProduct(c *gin.Context) {
 }
 
 func (h *Handler) ListSales(c *gin.Context) {
-	orders, err := h.service.ListSales(c.Request.Context(), sellerID(c))
+	page := response.PageFrom(c)
+	orders, err := h.service.ListSales(c.Request.Context(), sellerID(c), page)
 	if err != nil {
 		response.InternalError(c, "Failed to fetch your sales")
 		return
 	}
-	response.OK(c, gin.H{"orders": orders})
+	response.List(c, "orders", orders, page)
 }
 
 type fulfilRequest struct {

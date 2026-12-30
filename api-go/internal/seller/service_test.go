@@ -110,7 +110,7 @@ func TestListSales_OnlyOrdersWithSellerProducts(t *testing.T) {
 	db.Create(&domain.Order{ID: "LB-2", BuyerID: "buyer", Subtotal: 1000, Total: 1000, PaymentMethod: "card", Address: "x", City: "Lagos", State: "Lagos", Phone: "0800"})
 	db.Create(&domain.OrderItem{OrderID: "LB-2", ProductID: pb.ID, Qty: 1, Price: 1000})
 
-	sales, err := s.ListSales(ctx, sellerA)
+	sales, err := s.ListSales(ctx, sellerA, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestListSales_OwnItemsOnlyAndAddressAfterPayment(t *testing.T) {
 	db.Create(&domain.OrderItem{OrderID: "LB-M", ProductID: pa.ID, Qty: 2, Price: 1000})
 	db.Create(&domain.OrderItem{OrderID: "LB-M", ProductID: pb.ID, Qty: 1, Price: 5000})
 
-	sales, _ := s.ListSales(ctx, sellerA)
+	sales, _ := s.ListSales(ctx, sellerA, nil)
 	if len(sales) != 1 || len(sales[0].Items) != 1 || sales[0].Items[0].ProductID != pa.ID {
 		t.Fatalf("seller A sees other sellers' items: %+v", sales)
 	}
@@ -144,7 +144,7 @@ func TestListSales_OwnItemsOnlyAndAddressAfterPayment(t *testing.T) {
 		t.Errorf("buyer = %+v, want name only", o.Buyer)
 	}
 	db.Model(&domain.Order{}).Where("id = ?", "LB-M").Update("payment_status", "paid")
-	sales, _ = s.ListSales(ctx, sellerA)
+	sales, _ = s.ListSales(ctx, sellerA, nil)
 	if sales[0].Address != "1 Road" || sales[0].Phone != "0800" {
 		t.Error("delivery details missing after payment")
 	}
