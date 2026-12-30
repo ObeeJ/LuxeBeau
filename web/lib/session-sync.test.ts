@@ -25,7 +25,7 @@ describe("watchSession", () => {
     (globalThis as { BroadcastChannel?: unknown }).BroadcastChannel = FakeChannel;
     reload.mockClear();
     useAuth.setState({ user: null, status: "signedOut" });
-    useCartStore.setState({ lines: [] });
+    useCartStore.setState({ lines: [], owner: null });
     client = new QueryClient();
     server = null;
     stop = watchSession({ client, fetchUser: async () => server, reload });
@@ -37,6 +37,7 @@ describe("watchSession", () => {
     client.setQueryData(["admin", "users", {}], []);
     client.setQueryData(["messages", "c1"], []);
     client.setQueryData(["something new"], 1);
+    client.setQueryData(["publicStorefront", "shop"], { is_owner: true });
     client.setQueryData(["products", ""], []);
     useCartStore.setState({ lines: [{ id: "1", qty: 1 } as never] });
   };
@@ -75,11 +76,32 @@ describe("watchSession", () => {
     server = person("a");
     channel().onmessage?.({ data: null });
     await flush();
+    expect(reload).not.toHaveBeenCalled();
+    expect(useAuth.getState().user?.id).toBe("a");
+  });
+
+  it("stops showing the old account when the server can't say who is signed in", async () => {
+    useAuth.getState().signIn(person("a"));
     server = "unknown";
     channel().onmessage?.({ data: "b:seller" });
     await flush();
-    expect(reload).not.toHaveBeenCalled();
-    expect(useAuth.getState().user?.id).toBe("a");
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a bag left behind by a session that quietly ended", () => {
+    useAuth.getState().signIn(person("a"));
+    fill();
+    // A new page load after the session ended: nobody pressed Sign out.
+    stop();
+    useAuth.setState({ user: null, status: "signedOut" });
+    stop = watchSession({ client, fetchUser: async () => server, reload });
+    useAuth.getState().signIn(person("a"));
+    expect(useCartStore.getState().lines).toHaveLength(1);
+    stop();
+    useAuth.setState({ user: null, status: "signedOut" });
+    stop = watchSession({ client, fetchUser: async () => server, reload });
+    useAuth.getState().signIn(person("b"));
+    expect(useCartStore.getState().lines).toEqual([]);
   });
 
   it("signs a waiting tab in without reloading it", async () => {

@@ -49,6 +49,13 @@ export interface CartLine extends CartSnapshot {
 
 interface CartState {
   lines: CartLine[];
+  /** Whose bag this is; null while a visitor fills it. Saved with the bag, so it
+      still counts after a session has quietly ended. */
+  owner: string | null;
+  /** Someone signed in: keep their own or a visitor's bag, drop anyone else's. */
+  claim: (userId: string) => void;
+  /** Someone signed out: leave nothing for the next person. */
+  abandon: () => void;
   add: (product: CartSnapshot, qty?: number) => void;
   remove: (id: string) => void;
   setQty: (id: string, qty: number) => void;
@@ -63,6 +70,9 @@ export const useCartStore = create<CartState>()(
   persist(
     set => ({
       lines: [],
+      owner: null,
+      claim: userId => set(state => ({ owner: userId, lines: state.owner && state.owner !== userId ? [] : state.lines })),
+      abandon: () => set({ lines: [], owner: null }),
       add: (product, qty = 1) =>
         set(state => {
           const snap = snapshot(product);
