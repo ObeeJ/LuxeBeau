@@ -84,11 +84,15 @@ func (s *orderService) retakeStock(tx *gorm.DB, orderID string) error {
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&p, it.ProductID).Error; err != nil {
 			return err
 		}
-		left := p.Stock - it.Qty
+		left, short := p.Stock-it.Qty, 0
 		if left < 0 {
+			short = -left
 			s.logger.Error("late payment for goods that have since sold out; contact the buyer",
-				slog.String("order", orderID), slog.Uint64("product", uint64(p.ID)), slog.Int("short", -left))
+				slog.String("order", orderID), slog.Uint64("product", uint64(p.ID)), slog.Int("short", short))
 			left = 0
+		}
+		if err := tx.Model(&domain.OrderItem{}).Where("id = ?", it.ID).Update("stock_short", short).Error; err != nil {
+			return err
 		}
 		if err := tx.Model(&domain.Product{}).Where("id = ?", p.ID).Update("stock", left).Error; err != nil {
 			return err

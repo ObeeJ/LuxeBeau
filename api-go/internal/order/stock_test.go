@@ -93,6 +93,28 @@ func TestRetakeStock_LatePaymentTakesGoodsBackAndNeverGoesNegative(t *testing.T)
 	if got := left(t, db, p); got != 0 {
 		t.Fatalf("stock = %d, want 0", got)
 	}
+	// Only 1 of the 2 was really taken, so a refund may only put 1 back.
+	var it domain.OrderItem
+	db.First(&it, "order_id = ?", "LB-GONE")
+	if it.StockShort != 1 {
+		t.Fatalf("shortfall = %d, want 1", it.StockShort)
+	}
+}
+
+// Money in another currency must never be reported back as "verified".
+func TestVerifyPayment_WrongCurrencyIsAnError(t *testing.T) {
+	s, db, p := stockFixture(t)
+	unpaidOrder(t, db, "LB-USD", p, "pending", time.Minute)
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"status":true,"message":"ok","data":{"status":"success","amount":500000,"currency":"USD","reference":"LB-USD"}}`)
+	}))
+	defer gateway.Close()
+	t.Setenv("PAYSTACK_API_URL", gateway.URL)
+	t.Setenv("PAYSTACK_SECRET_KEY", "sk_test_made_up_for_unit_tests")
+	if _, err := s.VerifyPayment(context.Background(), "LB-USD", "LB-USD"); err == nil {
+		t.Fatal("a dollar payment was accepted for a naira order")
+	}
 }
 
 // One successful payment must never settle a different order of the same price.

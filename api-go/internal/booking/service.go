@@ -75,6 +75,9 @@ func (s *bookingService) BookService(ctx context.Context, buyerID string, artisa
 	if err != nil {
 		return nil, err
 	}
+	if artisan.UserID == buyerID {
+		return nil, ErrOwnService
+	}
 	service, ok := artisan.FindService(serviceName)
 	if !ok {
 		return nil, ErrServiceNotFound

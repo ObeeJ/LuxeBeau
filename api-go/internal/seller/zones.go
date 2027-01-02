@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	"luxebeau/internal/domain"
 )
@@ -56,6 +55,7 @@ func UpsertDeliveryZones(ctx context.Context, db *gorm.DB, sellerID string, zone
 	}
 	seen := map[string]bool{}
 	for i := range zones {
+		zones[i].ID = 0 // always new rows: an id from the caller could be another seller's
 		zones[i].SellerID = sellerID
 		city := strings.TrimSpace(zones[i].City)
 		zones[i].City = city
@@ -79,7 +79,7 @@ func UpsertDeliveryZones(ctx context.Context, db *gorm.DB, sellerID string, zone
 		if err := tx.Where("seller_id = ?", sellerID).Delete(&domain.DeliveryZone{}).Error; err != nil {
 			return err
 		}
-		return tx.Clauses(clause.OnConflict{UpdateAll: true}).Create(&zones).Error
+		return tx.Create(&zones).Error
 	})
 }
 

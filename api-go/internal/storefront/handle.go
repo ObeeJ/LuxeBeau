@@ -19,6 +19,7 @@ var (
 	ErrInvalidTemplate     = errors.New("invalid storefront template selected")
 	ErrStudioArtisanOnly   = errors.New("the studio template is reserved exclusively for artisans")
 	ErrNoProductsOrServices = errors.New("cannot go live without at least one published product or bookable service")
+	ErrPhotoNotOurs        = errors.New("upload your logo and banner through LuxeBeau")
 	ErrBioTooLong          = errors.New("bio must not exceed 280 characters")
 )
 

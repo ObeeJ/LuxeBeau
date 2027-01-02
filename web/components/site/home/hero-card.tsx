@@ -29,7 +29,7 @@ export function HeroCard() {
           />
         </h1>
         <p className="mt-4 max-w-[520px] text-[16px] leading-snug tracking-[-0.02em] text-surface/90 sm:text-[17px]">
-          Your glow, your rules. Shop beauty or book an artisan. Money stays locked until you say it's perfect.
+          Your glow, your rules. Shop beauty or book an artisan. Money stays locked until you say it&apos;s perfect.
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
           <Link

@@ -17,6 +17,8 @@ type Service struct {
 	repo   domain.StorefrontRepository
 	db     *gorm.DB
 	logger *slog.Logger
+	// validImage accepts only photos uploaded through LuxeBeau. nil accepts any.
+	validImage func(string) bool
 }
 
 func NewService(repo domain.StorefrontRepository, db *gorm.DB, logger *slog.Logger) *Service {
@@ -25,6 +27,12 @@ func NewService(repo domain.StorefrontRepository, db *gorm.DB, logger *slog.Logg
 		db:     db,
 		logger: logger,
 	}
+}
+
+// WithImageValidator refuses logos and banners hosted anywhere but our photo store.
+func (s *Service) WithImageValidator(valid func(string) bool) *Service {
+	s.validImage = valid
+	return s
 }
 
 type SaveStorefrontRequest struct {
@@ -166,6 +174,12 @@ func (s *Service) SaveStorefront(ctx context.Context, user *domain.User, req Sav
 		chosen = variants.True
 	}
 
+	for _, photo := range []*string{req.LogoURL, req.BannerURL} {
+		if photo != nil && s.validImage != nil && !s.validImage(*photo) {
+			return nil, ErrPhotoNotOurs
+		}
+	}
+
 	existing, err := s.repo.GetByOwnerID(ctx, user.ID)
 	if err != nil {
 		return nil, err
@@ -188,8 +202,8 @@ func (s *Service) SaveStorefront(ctx context.Context, user *domain.User, req Sav
 		sf = *existing
 	} else {
 		sf.OwnerID = user.ID
-		sf.OwnerType = ownerType
 	}
+	sf.OwnerType = ownerType // follows the owner if they change trade
 
 	sf.Handle = normHandle
 	sf.TemplateID = templateID
@@ -254,6 +268,10 @@ func (s *Service) GetPublicStorefront(ctx context.Context, handle string, caller
 	approved := owner.Status == "active" && (owner.Verified || owner.KYCStatus == "verified")
 	if !isOwner && !approved {
 		return nil, ErrStorefrontNotLive
+	}
+
+	if owner.Role == "seller" || owner.Role == "artisan" {
+		sf.OwnerType = owner.Role // what they do now, not when the page was made
 	}
 
 	resp := &PublicStorefrontResponse{

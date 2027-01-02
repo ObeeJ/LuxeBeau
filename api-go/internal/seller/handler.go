@@ -29,18 +29,21 @@ func NewHandler(service *Service, images *media.Images, mailer *mail.Mailer, log
 // productRequest is the seller-editable shape. Prices arrive in Kobo, matching
 // the rest of the API.
 type productRequest struct {
-	Name          string   `json:"name" binding:"required,max=200"`
-	Brand         string   `json:"brand" binding:"required,max=100"`
-	Price         int64    `json:"price" binding:"required,min=1,max=10000000000"` // up to ₦100 million
-	OriginalPrice int64    `json:"original_price" binding:"min=0,max=10000000000"`
-	Category      string   `json:"category" binding:"required,oneof=Skincare Haircare Makeup Fragrance Body Nails Grooming Jewellery"` // same list as web/lib/categories.ts
-	Stock         int      `json:"stock" binding:"min=0,max=1000000"`
-	Badge         string   `json:"badge" binding:"max=50"`
-	Blurb         string   `json:"blurb" binding:"max=2000"`
-	Details       []string `json:"details" binding:"max=30,dive,max=300"`
-	BgColor       string   `json:"bg_color" binding:"max=10"`
-	FgColor       string   `json:"fg_color" binding:"max=10"`
-	ImageURL      string   `json:"image_url" binding:"max=500"`
+	Name          string `json:"name" binding:"required,max=200"`
+	Brand         string `json:"brand" binding:"required,max=100"`
+	Price         int64  `json:"price" binding:"required,min=1,max=10000000000"` // up to ₦100 million
+	OriginalPrice int64  `json:"original_price" binding:"min=0,max=10000000000"`
+	Category      string `json:"category" binding:"required,oneof=Skincare Haircare Makeup Fragrance Body Nails Grooming Jewellery"` // same list as web/lib/categories.ts
+	Stock         int    `json:"stock" binding:"min=0,max=1000000"`
+	// StockWas is the stock the seller was looking at when they edited, so sales
+	// made meanwhile are kept. Without it, Stock is stored as given.
+	StockWas *int     `json:"stock_was"`
+	Badge    string   `json:"badge" binding:"max=50"`
+	Blurb    string   `json:"blurb" binding:"max=2000"`
+	Details  []string `json:"details" binding:"max=30,dive,max=300"`
+	BgColor  string   `json:"bg_color" binding:"max=10"`
+	FgColor  string   `json:"fg_color" binding:"max=10"`
+	ImageURL string   `json:"image_url" binding:"max=500"`
 }
 
 func (r productRequest) toDomain() *domain.Product {
@@ -109,7 +112,7 @@ func (h *Handler) UpdateProduct(c *gin.Context) {
 		response.BadRequest(c, "Upload product photos through LuxeBeau.")
 		return
 	}
-	p, err := h.service.UpdateProduct(c.Request.Context(), sellerID(c), uint(id), req.toDomain())
+	p, err := h.service.UpdateProduct(c.Request.Context(), sellerID(c), uint(id), req.toDomain(), req.StockWas)
 	if errors.Is(err, ErrProductNotFound) {
 		response.NotFound(c, "Product not found")
 		return

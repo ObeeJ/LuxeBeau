@@ -2,6 +2,9 @@ package order
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -28,8 +31,16 @@ const (
 	idemClaimed     idemOutcome = iota // we own the key: go ahead and create the order
 	idemReplay                         // an earlier request already finished: send its answer
 	idemBusy                           // an earlier request is still working: ask the client to wait
+	idemMismatch                       // the key was already used for a different bag or address
 	idemUnavailable                    // the key store failed: do not risk a duplicate
 )
+
+// requestHash fingerprints a checkout so one key can't stand for two of them.
+func requestHash(req any) string {
+	b, _ := json.Marshal(req) // plain strings and numbers: cannot fail
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
 
 func isUniqueViolation(err error) bool {
 	if err == nil {
@@ -44,9 +55,9 @@ func isUniqueViolation(err error) bool {
 // the same key arrive together, so only one of them ever reaches CreateCheckout.
 // It returns the claim's id (to finish or release it), or the stored answer to
 // replay.
-func (h *OrderHandler) claimIdempotency(ctx context.Context, key, buyerID string) (idemOutcome, uint, *domain.IdempotencyRecord) {
+func (h *OrderHandler) claimIdempotency(ctx context.Context, key, buyerID, requestHash string) (idemOutcome, uint, *domain.IdempotencyRecord) {
 	for range 2 {
-		rec := &domain.IdempotencyRecord{Key: key, UserID: buyerID, Operation: idemOperation, ExpiresAt: time.Now().Add(idemTTL)}
+		rec := &domain.IdempotencyRecord{Key: key, UserID: buyerID, Operation: idemOperation, RequestHash: requestHash, ExpiresAt: time.Now().Add(idemTTL)}
 		err := h.db.WithContext(ctx).Create(rec).Error
 		if err == nil {
 			return idemClaimed, rec.ID, nil
@@ -67,6 +78,10 @@ func (h *OrderHandler) claimIdempotency(ctx context.Context, key, buyerID string
 			return idemUnavailable, 0, nil
 		}
 		now := time.Now()
+		live := existing.ExpiresAt.After(now) && (existing.StatusCode != 0 || now.Sub(existing.CreatedAt) < idemStaleClaim)
+		if live && existing.RequestHash != "" && existing.RequestHash != requestHash {
+			return idemMismatch, 0, nil
+		}
 		if existing.StatusCode != 0 && existing.ExpiresAt.After(now) {
 			return idemReplay, 0, &existing
 		}

@@ -43,42 +43,7 @@ import {
   type AdTargetType,
   type MyAd,
 } from "@/lib/ads";
-
-type PaystackHandler = { openIframe: () => void };
-type PaystackWindow = Window & {
-  PaystackPop?: {
-    setup: (o: {
-      key: string;
-      email: string;
-      amount: number;
-      ref: string;
-      currency: string;
-      callback: (r: { reference: string }) => void;
-      onClose: () => void;
-    }) => PaystackHandler;
-  };
-};
-
-/* Loads Paystack's inline script once (same script the cart uses). */
-function loadPaystack(): Promise<boolean> {
-  return new Promise(resolve => {
-    if (typeof window === "undefined") return resolve(false);
-    if ((window as PaystackWindow).PaystackPop) return resolve(true);
-    const existing = document.getElementById("paystack-inline-js");
-    if (existing) {
-      existing.addEventListener("load", () => resolve(true), { once: true });
-      existing.addEventListener("error", () => resolve(false), { once: true });
-      return;
-    }
-    const script = document.createElement("script");
-    script.id = "paystack-inline-js";
-    script.src = "https://js.paystack.co/v1/inline.js";
-    script.async = true;
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-}
+import { openPaystack } from "@/lib/paystack";
 
 type Notice = { kind: "success" | "error" | "info"; text: string } | null;
 
@@ -190,45 +155,35 @@ export function Promote({ startPlan }: { startPlan?: string }) {
   };
 
   const cardPay = async (ad: MyAd, fromForm: boolean) => {
-    const publicKey = process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY;
-    const loaded = await loadPaystack();
-    const pop = (window as PaystackWindow).PaystackPop;
-    if (!loaded || !pop || !publicKey) {
-      setNotice({ kind: "error", text: "We couldn't open the card payment window. Check your connection and try again." });
-      return;
-    }
     const email = useAuth.getState().user?.email;
     if (!email) {
       setNotice({ kind: "error", text: "Add an email to your account to pay by card." });
       return;
     }
-    pop
-      .setup({
-        key: publicKey,
-        email,
-        amount: ad.amount_kobo, // exact kobo integer
-        ref: ad.id, // the ad id is the payment reference
-        currency: "NGN",
-        callback: () => {
-          setBusy("verify");
-          setNotice({ kind: "info", text: "Payment received. Confirming with Paystack, this takes a few seconds." });
-          waitUntilActive(fetchMyAds, ad.id)
-            .then(live => {
-              if (live) {
-                if (fromForm) done(paidText);
-                else setNotice({ kind: "success", text: `Payment confirmed. "${ad.title}" is now live.` });
-              } else {
-                setNotice({ kind: "info", text: "We have your payment and are still activating the ad. It will show as Live in My ads shortly." });
-              }
-            })
-            .finally(() => {
-              setBusy("");
-              qc.invalidateQueries({ queryKey: ["me", "ads"] });
-            });
-        },
-        onClose: () => setNotice({ kind: "info", text: "Payment window closed. Your ad is saved as unpaid in My ads." }),
-      })
-      .openIframe();
+    const opened = await openPaystack({
+      email,
+      amountKobo: ad.amount_kobo,
+      reference: ad.id, // the ad id is the payment reference
+      onPaid: () => {
+        setBusy("verify");
+        setNotice({ kind: "info", text: "Payment received. Confirming with Paystack, this takes a few seconds." });
+        waitUntilActive(fetchMyAds, ad.id)
+          .then(live => {
+            if (live) {
+              if (fromForm) done(paidText);
+              else setNotice({ kind: "success", text: `Payment confirmed. "${ad.title}" is now live.` });
+            } else {
+              setNotice({ kind: "info", text: "We have your payment and are still activating the ad. It will show as Live in My ads shortly." });
+            }
+          })
+          .finally(() => {
+            setBusy("");
+            qc.invalidateQueries({ queryKey: ["me", "ads"] });
+          });
+      },
+      onClose: () => setNotice({ kind: "info", text: "Payment window closed. Your ad is saved as unpaid in My ads." }),
+    });
+    if (!opened) setNotice({ kind: "error", text: "We couldn't open the card payment window. Check your connection and try again." });
   };
 
   const run = async (method: "wallet" | "card") => {

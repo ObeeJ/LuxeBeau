@@ -23,13 +23,15 @@ import { useCart } from "@/lib/store";
 import { canShop, homeFor } from "@/lib/roles";
 import { useAuth } from "@/lib/store";
 import { formatNaira } from "@/lib/format";
-import { toProduct } from "@/lib/api";
+import { koboToNaira } from "@/lib/delivery-zones";
+import { ApiError, toProduct, type ApiStorefront, type Product, type PublicStorefrontResponse } from "@/lib/api";
+import { LoadError } from "@/components/site/states";
 
 export default function PublicStorefrontPage() {
   const params = useParams();
   const router = useRouter();
   const handle = typeof params?.handle === "string" ? params.handle : "";
-  const { data, isLoading, isError } = usePublicStorefront(handle);
+  const { data, isLoading, isError, error, refetch } = usePublicStorefront(handle);
   const { count: cartCount } = useCart();
   const role = useAuth(s => s.user?.role);
 
@@ -67,6 +69,15 @@ export default function PublicStorefrontPage() {
             <Skeleton key={i} className="h-64 rounded-[24px]" />
           ))}
         </div>
+      </div>
+    );
+  }
+
+  // Only the server saying "no such page" means it doesn't exist.
+  if (isError && !data && !(error instanceof ApiError && error.status === 404)) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center px-4">
+        <LoadError onRetry={() => refetch()} message="We couldn't load this shop. Check your connection and try again." />
       </div>
     );
   }
@@ -199,10 +210,19 @@ export default function PublicStorefrontPage() {
   );
 }
 
+interface TemplateProps {
+  sf: ApiStorefront;
+  owner: PublicStorefrontResponse["owner"];
+  artisan?: PublicStorefrontResponse["artisan"];
+  products: Product[];
+  accent: string;
+  onAccent: string;
+}
+
 // ─────────────────────────────────────────────────────────────
 // Template 1: Editorial (Magazine hero banner & product grid)
 // ─────────────────────────────────────────────────────────────
-function EditorialTemplate({ sf, owner, products, accent, onAccent }: any) {
+function EditorialTemplate({ sf, owner, products, accent, onAccent }: TemplateProps) {
   return (
     <div className="space-y-12 pb-16">
       {/* Hero Banner */}
@@ -240,7 +260,7 @@ function EditorialTemplate({ sf, owner, products, accent, onAccent }: any) {
           <EmptyState size="page" art="shelf" title="New pieces are on the way">This shop has nothing listed right now. Come back soon.</EmptyState>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-            {products.map((p: any) => (
+            {products.map(p => (
               <ProductCard key={p.id} product={p} />
             ))}
           </div>
@@ -253,7 +273,7 @@ function EditorialTemplate({ sf, owner, products, accent, onAccent }: any) {
 // ─────────────────────────────────────────────────────────────
 // Template 2: Split (Sticky brand sidebar & catalogue stream)
 // ─────────────────────────────────────────────────────────────
-function SplitTemplate({ sf, owner, products, accent, onAccent }: any) {
+function SplitTemplate({ sf, owner, products, accent, onAccent }: TemplateProps) {
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-8 py-8 sm:py-12">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -303,7 +323,7 @@ function SplitTemplate({ sf, owner, products, accent, onAccent }: any) {
         {/* Right Product Grid */}
         <div className="lg:col-span-8 space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-            {products.map((p: any) => (
+            {products.map(p => (
               <ProductCard key={p.id} product={p} />
             ))}
           </div>
@@ -316,7 +336,7 @@ function SplitTemplate({ sf, owner, products, accent, onAccent }: any) {
 // ─────────────────────────────────────────────────────────────
 // Template 3: Minimal (Centered clean mark & catalog-first)
 // ─────────────────────────────────────────────────────────────
-function MinimalTemplate({ sf, owner, products, accent, onAccent }: any) {
+function MinimalTemplate({ sf, owner, products, accent, onAccent }: TemplateProps) {
   return (
     <div className="mx-auto max-w-5xl px-4 sm:px-8 py-12 sm:py-16 space-y-12 text-center">
       <div className="max-w-md mx-auto space-y-4">
@@ -348,7 +368,7 @@ function MinimalTemplate({ sf, owner, products, accent, onAccent }: any) {
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 text-left">
-        {products.map((p: any) => (
+        {products.map(p => (
           <ProductCard key={p.id} product={p} />
         ))}
       </div>
@@ -359,7 +379,7 @@ function MinimalTemplate({ sf, owner, products, accent, onAccent }: any) {
 // ─────────────────────────────────────────────────────────────
 // Template 4: Hero (High impact headline banner + CTA)
 // ─────────────────────────────────────────────────────────────
-function HeroTemplate({ sf, owner, products, accent, onAccent }: any) {
+function HeroTemplate({ sf, owner, products, accent, onAccent }: TemplateProps) {
   return (
     <div className="space-y-12 pb-16">
       <div
@@ -390,7 +410,7 @@ function HeroTemplate({ sf, owner, products, accent, onAccent }: any) {
 
       <div id="catalogue" className="mx-auto max-w-6xl px-4 sm:px-8 space-y-6">
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-          {products.map((p: any) => (
+          {products.map(p => (
             <ProductCard key={p.id} product={p} />
           ))}
         </div>
@@ -402,7 +422,7 @@ function HeroTemplate({ sf, owner, products, accent, onAccent }: any) {
 // ─────────────────────────────────────────────────────────────
 // Template 5: Studio (Tailored for Artisans: services menu & booking)
 // ─────────────────────────────────────────────────────────────
-function StudioTemplate({ sf, owner, artisan, accent, onAccent }: any) {
+function StudioTemplate({ sf, owner, artisan, accent, onAccent }: Omit<TemplateProps, "products">) {
   const services = artisan?.services || [];
 
   return (
@@ -447,7 +467,7 @@ function StudioTemplate({ sf, owner, artisan, accent, onAccent }: any) {
       <div className="space-y-4">
         <h2 className="text-xl font-bold tracking-tight">Services & Appointments</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {services.map((s: any, idx: number) => (
+          {services.map((s, idx) => (
             <div
               key={s.name || idx}
               className="flex flex-col justify-between rounded-2xl border border-border/60 bg-surface p-5 shadow-sm space-y-4"
@@ -456,12 +476,12 @@ function StudioTemplate({ sf, owner, artisan, accent, onAccent }: any) {
                 <div className="flex items-start justify-between gap-4">
                   <h3 className="font-bold text-base">{s.name}</h3>
                   <span className="font-black text-base whitespace-nowrap" style={{ color: accent }}>
-                    {formatNaira(s.priceNGN || 0)}
+                    {formatNaira(koboToNaira(s.price))}
                   </span>
                 </div>
-                {s.durationMinutes && (
+                {s.duration_mins && (
                   <p className="mt-1 flex items-center gap-1 text-xs text-muted">
-                    <Clock className="h-3.5 w-3.5" /> {s.durationMinutes} minutes
+                    <Clock className="h-3.5 w-3.5" /> {s.duration_mins} minutes
                   </p>
                 )}
                 {s.description && <p className="mt-2 text-xs text-muted line-clamp-2">{s.description}</p>}

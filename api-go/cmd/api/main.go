@@ -224,7 +224,7 @@ func main() {
 
 	// Storefront engine
 	storefrontRepo := storefront.NewGormStorefrontRepository(db)
-	storefrontService := storefront.NewService(storefrontRepo, db, logger)
+	storefrontService := storefront.NewService(storefrontRepo, db, logger).WithImageValidator(images.ValidURL)
 	storefrontHandler := storefront.NewHandler(storefrontService, authService, logger)
 
 	// Seed default reserved handles
@@ -406,8 +406,8 @@ func main() {
 		// Public Storefronts
 		// Not cached: the answer depends on the sign-in cookie (an owner sees their own draft).
 		v1.GET("/storefronts/:handle", storefrontHandler.GetPublicStorefront)
-		v1.POST("/storefronts/check-handle", storefrontHandler.CheckHandle)
-		v1.POST("/storefronts/theme-preview", storefrontHandler.ThemePreview)
+		v1.POST("/storefronts/check-handle", rateLimiter.RateLimit(5, 30), storefrontHandler.CheckHandle)
+		v1.POST("/storefronts/theme-preview", rateLimiter.RateLimit(10, 40), storefrontHandler.ThemePreview)
 
 		// Influencer links and trust links, opened by people without an account
 		v1.POST("/referrals/visit", rateLimiter.RateLimit(2, 10), influencerHandler.Visit)
@@ -416,7 +416,7 @@ func main() {
 		// Featured Ads & Sponsored Spotlights
 		v1.GET("/featured-ads/active", promotionHandler.ListActive)
 		v1.GET("/featured-ads/pricing", publicCache.Middleware(), promotionHandler.PricingInfo)
-		v1.POST("/featured-ads/:id/click", promotionHandler.RecordClick)
+		v1.POST("/featured-ads/:id/click", rateLimiter.RateLimit(1, 20), promotionHandler.RecordClick)
 	}
 
 	// ── Protected Routes ────────────────────────────────────
@@ -465,7 +465,7 @@ func main() {
 
 		// Identity verification (NIN/BVN via Prembly)
 		protected.GET("/me/kyc/kinds", kycHandler.Kinds)
-		protected.POST("/me/kyc", kycHandler.Submit)
+		protected.POST("/me/kyc", rateLimiter.RateLimit(1, 5), kycHandler.Submit)
 		protected.POST("/me/artisan-onboard", bookingHandler.OnboardArtisan)
 		protected.POST("/me/seller-onboard", bookingHandler.OnboardSeller)
 		protected.GET("/me/artisan", bookingHandler.GetMyArtisanProfile)
@@ -588,8 +588,11 @@ func main() {
 			}
 			// After a day unsent, check with the bank and give the money back
 			// (never if the bank actually holds the payout).
-			refunded, err := withdrawalService.ExpireStuck(ctx, 24*time.Hour)
+			refunded, err := withdrawalService.ExpireStuck(ctx, withdrawal.GiveUpAfter)
 			return retried + refunded, err
+		}},
+		jobs.Task{Name: "settle payouts the bank never reported", Run: func(ctx context.Context) (int, error) {
+			return withdrawalService.SettleProcessing(ctx, time.Hour)
 		}},
 	)
 

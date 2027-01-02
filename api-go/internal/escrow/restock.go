@@ -23,7 +23,7 @@ func restockUnshipped(tx *gorm.DB, e *domain.Escrow) error {
 	}
 	for _, it := range items {
 		if err := tx.Model(&domain.Product{}).Where("id = ?", it.ProductID).
-			Update("stock", gorm.Expr("stock + ?", it.Qty)).Error; err != nil {
+			Update("stock", gorm.Expr("stock + ?", it.Qty-it.StockShort)).Error; err != nil {
 			return err
 		}
 	}

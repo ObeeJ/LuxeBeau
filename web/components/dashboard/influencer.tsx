@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, Copy, Loader2, Plus, X } from "@/components/icons";
+import { ChevronRight, Copy, Loader2, Plus } from "@/components/icons";
+import { FormDialog } from "@/components/dashboard/form-dialog";
 import { Panel, RecordList, Figures } from "@/components/dashboard/widgets";
 import { BackLink } from "@/components/site/breadcrumbs";
 import { EmptyState, FieldError, LoadError } from "@/components/site/states";
@@ -144,10 +145,10 @@ function PackageForm({ initial, pending, onClose, onSubmit }: FormProps) {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const bps = Math.round(parseFloat(commPct) * 100);
+    const bps = Math.round(Number(commPct.trim() || NaN) * 100);
     if (!name.trim()) return setError("Enter the influencer's name.");
     if (!scope.trim() || scope.trim().length < 10) return setError("Describe the scope (at least 10 characters).");
-    if (!bps || bps < 1 || bps > 5000) return setError("Commission must be between 0.01% and 50%.");
+    if (!bps || bps < 1 || bps > 5000) return setError("Enter the commission as a number from 0.01 to 50, for example 7.5.");
     if (!initial && !slug.trim()) return setError("Enter a link name.");
     if ((bankCode || accountNumber) && !(bankCode && /^\d{10}$/.test(accountNumber))) return setError("Choose the bank and enter the 10-digit account number.");
     setError("");
@@ -175,32 +176,8 @@ function PackageForm({ initial, pending, onClose, onSubmit }: FormProps) {
   );
 
   return (
-    <div
-      className="fixed inset-0 z-50 grid place-items-end bg-black/40 sm:place-items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={initial ? "Edit influencer package" : "New influencer package"}
-      onKeyDown={e => e.key === "Escape" && onClose()}
-    >
-      <form
-        onSubmit={submit}
-        noValidate
-        className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-surface p-5 shadow-float sm:rounded-[28px] sm:p-6"
-      >
-        <div className="flex items-center justify-between">
-          <h2 className="text-[18px] font-bold tracking-tight">
-            {initial ? "Edit package" : "New influencer package"}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-canvas"
-          >
-            <X className="h-5 w-5" aria-hidden />
-          </button>
-        </div>
-
+    <FormDialog title={initial ? "Edit package" : "New influencer package"} onClose={onClose}>
+      <form onSubmit={submit} noValidate>
         <div className="mt-5 space-y-4">
           {/* Slug — immutable after creation */}
           {!initial && field(
@@ -281,7 +258,7 @@ function PackageForm({ initial, pending, onClose, onSubmit }: FormProps) {
           </Button>
         </div>
       </form>
-    </div>
+    </FormDialog>
   );
 }
 

@@ -28,7 +28,7 @@ import {
   useUpdateUser,
   useVerifyUser,
 } from "@/lib/queries";
-import { type User } from "@/lib/api";
+import { type Escrow, type User } from "@/lib/api";
 import { formatNaira } from "@/lib/format";
 import { getFriendlyErrorMessage } from "@/lib/errors";
 
@@ -93,7 +93,8 @@ export default function AdminDashboard() {
   };
 
   const verify = (u: User) => {
-    const cac = window.prompt(`CAC number for ${u.name} (optional)`, u.cac_number ?? "") ?? "";
+    const cac = window.prompt(`CAC number for ${u.name} (optional). OK approves the account.`, u.cac_number ?? "");
+    if (cac === null) return; // Cancel means don't approve
     run(() => verifyUser.mutate({ id: u.id, cac_number: cac || undefined }, { onError: onErr("Verification failed.") }));
   };
   const toggleSuspend = (u: User) =>
@@ -104,6 +105,12 @@ export default function AdminDashboard() {
     window.confirm(`Permanently remove ${u.name}?`) && run(() => deleteUser.mutate(u.id, { onError: onErr("Couldn't remove the user.") }));
   const removeProduct = (id: string, name: string) =>
     window.confirm(`Remove "${name}" from the marketplace?`) && run(() => deleteProduct.mutate(id, { onError: onErr("Couldn't remove the product.") }));
+
+  const settle = (e: Escrow, decision: "release" | "refund") => {
+    const [who, failed] = decision === "release" ? ["Pay the seller", "Couldn't release funds."] : ["Refund the buyer", "Couldn't refund."];
+    if (!window.confirm(`${who} ${formatNaira(e.amountNGN)} for "${e.title}"? This can't be undone.`)) return;
+    run(() => resolveEscrow.mutate({ id: e.id, decision }, { onError: onErr(failed) }));
+  };
 
   return (
     <div className="space-y-5">
@@ -305,8 +312,8 @@ export default function AdminDashboard() {
                   <td className="py-3 text-right">
                     {(e.state === "disputed" || e.state === "funded") && (
                       <div className="inline-flex gap-1">
-                        <Button size="sm" disabled={resolveEscrow.isPending} onClick={() => run(() => resolveEscrow.mutate({ id: e.id, decision: "release" }, { onError: onErr("Couldn't release funds.") }))}>Release</Button>
-                        <Button size="sm" variant="outline" disabled={resolveEscrow.isPending} onClick={() => run(() => resolveEscrow.mutate({ id: e.id, decision: "refund" }, { onError: onErr("Couldn't refund.") }))}>Refund</Button>
+                        <Button size="sm" disabled={resolveEscrow.isPending} onClick={() => settle(e, "release")}>Release</Button>
+                        <Button size="sm" variant="outline" disabled={resolveEscrow.isPending} onClick={() => settle(e, "refund")}>Refund</Button>
                       </div>
                     )}
                   </td>

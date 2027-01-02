@@ -14,10 +14,10 @@ import { cn } from "@/lib/utils";
 import {
   BANKS,
   MIN_WITHDRAWAL_KOBO,
-  afterResult,
   bankName,
   attemptSignature,
-  keyForAttempt,
+  withdrawalAnswered,
+  withdrawalKey,
   koboToNairaInput,
   maskAccount,
   nairaToKobo,
@@ -26,7 +26,6 @@ import {
   useWithdrawals,
   validateWithdrawal,
   withdrawalStateInfo,
-  type KeyStore,
   type Withdrawal,
 } from "@/lib/withdrawals";
 import { formatKobo } from "@/lib/ads";
@@ -87,7 +86,6 @@ export function Withdraw({ onVerify }: { onVerify?: () => void }) {
   const [step, setStep] = useState<"form" | "review">("form");
   const [touched, setTouched] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
-  const keyStore = useRef<KeyStore>(null);
   const inFlight = useRef(false);
 
   const balance = wallet.data?.balanceKobo;
@@ -139,21 +137,19 @@ export function Withdraw({ onVerify }: { onVerify?: () => void }) {
     if (inFlight.current || !canReview || amountKobo === null || shownLookup.status !== "ok") return;
     inFlight.current = true;
     setNotice(null);
-    const sig = attemptSignature(amountKobo, bank, account);
-    const k = keyForAttempt(keyStore.current, sig);
-    keyStore.current = k.store;
+    const sig = `${user.id}|${attemptSignature(amountKobo, bank, account)}`;
     try {
       await withdraw.mutateAsync({
         input: { amount: amountKobo, bank_code: bank, account_number: account, account_name: shownLookup.name },
-        key: k.key,
+        key: withdrawalKey(sig),
       });
-      keyStore.current = afterResult(keyStore.current, 201, true);
+      withdrawalAnswered(201, true);
       setNotice({ kind: "success", text: "We've sent it to your bank. This usually takes a few minutes. You can track it below." });
       setAmount(""); setBank(""); setAccount(""); setTouched(false);
       resetLookup();
     } catch (e) {
       const status = e instanceof ApiError ? e.status : undefined;
-      keyStore.current = afterResult(keyStore.current, status, false);
+      withdrawalAnswered(status, false);
       const n = submitError(e);
       setNotice(n);
       if (n?.kind === "error" && status !== undefined && status >= 400 && status < 500) setStep("form");

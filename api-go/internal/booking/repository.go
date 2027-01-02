@@ -46,7 +46,7 @@ func (r *gormBookingRepository) ListBookingsByBuyer(ctx context.Context, buyerID
 
 func (r *gormBookingRepository) ListBookingsByArtisan(ctx context.Context, artisanID uint, page *domain.Page) ([]domain.Booking, error) {
 	var bookings []domain.Booking
-	if err := page.Find(r.db.WithContext(ctx).Preload("Buyer").Where("artisan_id = ?", artisanID), openFirst, &bookings); err != nil {
+	if err := page.Find(r.db.WithContext(ctx).Preload("Buyer", publicUser).Where("artisan_id = ?", artisanID), openFirst, &bookings); err != nil {
 		return nil, err
 	}
 	return bookings, nil

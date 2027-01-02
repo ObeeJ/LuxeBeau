@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -259,6 +260,23 @@ func startsInFuture(date time.Time, start string) bool {
 	return at.After(now().Add(LeadTime))
 }
 
+// clashes reports whether an appointment block starting at clock time t would
+// overlap one of the taken blocks. Every block is slotMins long. A block starting
+// at exactly t is not a clash here: that is the slot itself.
+func clashes(t string, taken []string, slotMins int) bool {
+	at, err := parseClock(t)
+	if err != nil {
+		return true
+	}
+	for _, other := range taken {
+		o, err := parseClock(other)
+		if err == nil && o != at && o-at < slotMins && at-o < slotMins {
+			return true
+		}
+	}
+	return false
+}
+
 // Availability lists start times where a service of durationMins fits in
 // consecutive free slots, for the next `days` days.
 func Availability(ctx context.Context, db *gorm.DB, a *domain.Artisan, durationMins, days int) ([]domain.AvailableDay, error) {
@@ -274,6 +292,19 @@ func Availability(ctx context.Context, db *gorm.DB, a *domain.Artisan, durationM
 		Where("artisan_id = ? AND reserved = ? AND slot_date >= ? AND slot_date < ?", a.ID, false, today, today.AddDate(0, 0, days)).
 		Order("slot_date, slot_time").Find(&free).Error; err != nil {
 		return nil, err
+	}
+
+	// Booked times can sit off the current grid after opening hours move.
+	var booked []domain.BookingSlot
+	if err := db.WithContext(ctx).
+		Where("artisan_id = ? AND reserved = ? AND slot_date >= ? AND slot_date < ?", a.ID, true, today, today.AddDate(0, 0, days)).
+		Find(&booked).Error; err != nil {
+		return nil, err
+	}
+	taken := map[string][]string{}
+	for _, s := range booked {
+		key := s.SlotDate.UTC().Format("2006-01-02")
+		taken[key] = append(taken[key], s.SlotTime)
 	}
 
 	byDate := map[string]map[string]bool{}
@@ -301,7 +332,7 @@ func Availability(ctx context.Context, db *gorm.DB, a *domain.Artisan, durationM
 			}
 			fits := true
 			for _, n := range need {
-				if !byDate[key][n] {
+				if !byDate[key][n] || clashes(n, taken[key], slotMinutes(a)) {
 					fits = false
 					break
 				}
@@ -329,6 +360,22 @@ func Reserve(tx *gorm.DB, a *domain.Artisan, date time.Time, start string, durat
 	if err != nil {
 		return err
 	}
+	// One booking per artisan at a time: two overlapping times are different
+	// rows, so without this lock both could look free.
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").First(&domain.Artisan{}, a.ID).Error; err != nil {
+		return err
+	}
+	var taken []string
+	if err := tx.Model(&domain.BookingSlot{}).
+		Where("artisan_id = ? AND slot_date = ? AND reserved = ?", a.ID, date, true).
+		Pluck("slot_time", &taken).Error; err != nil {
+		return err
+	}
+	for _, t := range need {
+		if clashes(t, taken, slotMinutes(a)) {
+			return ErrSlotTaken
+		}
+	}
 	res := tx.Model(&domain.BookingSlot{}).
 		Where("artisan_id = ? AND slot_date = ? AND slot_time IN ? AND reserved = ?", a.ID, date, need, false).
 		Updates(map[string]any{"reserved": true, "booking_id": bookingID})
@@ -339,6 +386,50 @@ func Reserve(tx *gorm.DB, a *domain.Artisan, date time.Time, start string, durat
 		return ErrSlotTaken
 	}
 	return nil
+}
+
+// Release frees every slot a booking held. A time the artisan no longer works
+// (a day off, or outside their present hours) is removed instead of reopened.
+func Release(tx *gorm.DB, bookingID string) error {
+	var held []domain.BookingSlot
+	if err := tx.Where("booking_id = ?", bookingID).Find(&held).Error; err != nil || len(held) == 0 {
+		return err
+	}
+	var a domain.Artisan
+	if err := tx.First(&a, held[0].ArtisanID).Error; err != nil {
+		return err
+	}
+	var gone []uint
+	for _, s := range held {
+		if !stillWorked(&a, s) {
+			gone = append(gone, s.ID)
+		}
+	}
+	if len(gone) > 0 {
+		if err := tx.Delete(&domain.BookingSlot{}, gone).Error; err != nil {
+			return err
+		}
+	}
+	return tx.Model(&domain.BookingSlot{}).Where("booking_id = ?", bookingID).
+		Updates(map[string]any{"reserved": false, "booking_id": ""}).Error
+}
+
+func stillWorked(a *domain.Artisan, s domain.BookingSlot) bool {
+	date := s.SlotDate.UTC()
+	if isDayOff(a, date) {
+		return false
+	}
+	if s.Source == domain.SlotManual {
+		return true // opened by hand, outside the weekly hours
+	}
+	for _, h := range a.WeeklyHours {
+		if time.Weekday(h.Weekday) != date.Weekday() {
+			continue
+		}
+		times, err := StartTimes(h.Start, h.End, slotMinutes(a))
+		return err == nil && slices.Contains(times, s.SlotTime)
+	}
+	return false
 }
 
 // AddManual opens a one-off slot outside weekly hours.

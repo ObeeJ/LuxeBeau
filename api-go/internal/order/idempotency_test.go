@@ -73,11 +73,16 @@ func idemDB(t *testing.T) *gorm.DB {
 
 func placeOrder(t *testing.T, svc *countingOrders, db *gorm.DB, user, key string) (int, string) {
 	t.Helper()
+	return placeBag(t, svc, db, user, key, 1)
+}
+
+func placeBag(t *testing.T, svc *countingOrders, db *gorm.DB, user, key string, qty int) (int, string) {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	h := NewOrderHandler(svc, db, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	r := gin.New()
 	r.POST("/orders", func(c *gin.Context) { c.Set("userID", user) }, h.CreateOrder)
-	body := `{"items":[{"product_id":1,"qty":1}],"address":"1 Road","city":"Lagos","state":"Lagos","phone":"0800","pay_method":"card"}`
+	body := `{"items":[{"product_id":1,"qty":` + fmt.Sprint(qty) + `}],"address":"1 Road","city":"Lagos","state":"Lagos","phone":"0800","pay_method":"card"}`
 	req := httptest.NewRequest(http.MethodPost, "/orders", bytes.NewBufferString(body))
 	req.Header.Set("Content-Type", "application/json")
 	if key != "" {
@@ -205,7 +210,7 @@ func TestIdempotency_TheAnswerIsSavedEvenIfTheClientHasGone(t *testing.T) {
 	db := idemDB(t)
 	h := NewOrderHandler(&countingOrders{}, db, slog.New(slog.NewTextHandler(io.Discard, nil)))
 
-	outcome, claimID, _ := h.claimIdempotency(context.Background(), "key-gone", idemUser1)
+	outcome, claimID, _ := h.claimIdempotency(context.Background(), "key-gone", idemUser1, "")
 	if outcome != idemClaimed {
 		t.Fatalf("outcome = %v, want a claim", outcome)
 	}
@@ -221,11 +226,21 @@ func TestIdempotency_TheAnswerIsSavedEvenIfTheClientHasGone(t *testing.T) {
 		t.Errorf("record = status %d, body %q; the answer was lost because the request context was cancelled", rec.StatusCode, rec.ResponseJSON)
 	}
 	// Releasing after a failed order must also survive a cancelled request.
-	_, claim2, _ := h.claimIdempotency(context.Background(), "key-gone-2", idemUser1)
+	_, claim2, _ := h.claimIdempotency(context.Background(), "key-gone-2", idemUser1, "")
 	h.releaseIdempotency(gone, claim2)
 	var n int64
 	db.Model(&domain.IdempotencyRecord{}).Where("id = ?", claim2).Count(&n)
 	if n != 0 {
 		t.Error("the claim was not released after a cancelled request, so the key would stay locked")
+	}
+}
+
+// A key belongs to one bag. Using it for a different one must not answer
+// "done" with the old order.
+func TestCreateOrder_AKeyReusedForADifferentBagIsRefused(t *testing.T) {
+	db, svc := idemDB(t), &countingOrders{}
+	placeBag(t, svc, db, idemUser1, "key-1", 1)
+	if code, body := placeBag(t, svc, db, idemUser1, "key-1", 2); code != http.StatusConflict || svc.created.Load() != 1 {
+		t.Fatalf("got %d %s, orders %d; want 409 and 1", code, body, svc.created.Load())
 	}
 }

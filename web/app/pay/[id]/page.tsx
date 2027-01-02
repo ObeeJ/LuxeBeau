@@ -150,16 +150,19 @@ export default function PayLinkPage({ params }: { params: Promise<{ id: string }
                 <p className="flex items-center gap-1.5 font-bold"><ShieldCheck className="h-4 w-4 text-brand" aria-hidden /> LuxeBeau Trust Protection</p>
                 <p className="mt-1 leading-tight">We hold your money until you confirm delivery. Once the seller marks it delivered, we email you and you have 7 days to report a problem before they are paid.</p>
               </div>
-              <Button onClick={() => start("card")} disabled={working} size="lg" className="mt-5 w-full">
-                {working && <Loader2 className="animate-spin" aria-hidden />} Pay {formatKoboNaira(total)}
-              </Button>
-              {canUseWallet && (
+              {/* Paystack said this was paid, so offering to pay again would take the money twice. */}
+              {!lastRef && (
+                <Button onClick={() => start("card")} disabled={working} size="lg" className="mt-5 w-full">
+                  {working && <Loader2 className="animate-spin" aria-hidden />} Pay {formatKoboNaira(total)}
+                </Button>
+              )}
+              {canUseWallet && !lastRef && (
                 <Button onClick={() => start("wallet")} disabled={working} variant="outline" size="lg" className="mt-2.5 w-full">
                   Pay {formatKoboNaira(link.amount)} from my wallet
                 </Button>
               )}
               {lastRef && (
-                <Button onClick={() => confirm(lastRef)} disabled={working} variant="outline" className="mt-2.5 w-full">I have already paid (check now)</Button>
+                <Button onClick={() => confirm(lastRef)} disabled={working} size="lg" className="mt-5 w-full">{working && <Loader2 className="animate-spin" aria-hidden />} Check my payment now</Button>
               )}
             </>
           ) : (

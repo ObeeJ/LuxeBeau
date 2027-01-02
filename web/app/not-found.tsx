@@ -18,7 +18,7 @@ export default function NotFound() {
       </h1>
 
       <p className="mt-3 max-w-md text-sm text-muted leading-relaxed">
-        The page you are looking for doesn't exist, has moved, or was typed incorrectly. All transactions and funds remain completely safe in escrow.
+        The page you are looking for doesn&apos;t exist, has moved, or was typed incorrectly. All transactions and funds remain completely safe in escrow.
       </p>
 
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">

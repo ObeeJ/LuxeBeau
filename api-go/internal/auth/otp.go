@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"luxebeau/internal/domain"
 )
@@ -106,7 +107,9 @@ func (o *OTPStore) Verify(ctx context.Context, userID, purpose, code string) err
 	wrong := false
 	err := o.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var row domain.EmailOTP
-		if err := tx.Where("user_id = ? AND purpose = ? AND consumed_at IS NULL", userID, purpose).
+		// Locked, so guesses sent together are counted one by one.
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("user_id = ? AND purpose = ? AND consumed_at IS NULL", userID, purpose).
 			Order("created_at DESC").First(&row).Error; err != nil {
 			return ErrInvalidCode
 		}

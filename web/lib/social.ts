@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiFetch } from "@/lib/api";
 
 /* ── Schemas ─────────────────────────────────────────────────── */
@@ -136,15 +136,21 @@ export function useConversations(enabled: boolean) {
   });
 }
 
+export const MESSAGES_PER_PAGE = 30; // what the API sends at a time
+
+/* Newest first. fetchNextPage() loads older ones. */
 export function useMessages(convId: string | null) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: ["messages", convId],
     enabled: Boolean(convId),
     // A chat with someone new doesn't exist until the first message is sent.
-    queryFn: () => fetchMessages(convId!).catch(e => {
+    queryFn: ({ pageParam }) => fetchMessages(convId!, pageParam).catch(e => {
       if (e instanceof ApiError && e.status === 404) return [];
       throw e;
     }),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (last: Message[]) => (last.length < MESSAGES_PER_PAGE ? undefined : last[last.length - 1].id),
+    select: data => data.pages.flat(),
   });
 }
 

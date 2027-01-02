@@ -81,7 +81,8 @@ func (s *Service) CreateProduct(ctx context.Context, sellerID string, p *domain.
 }
 
 // UpdateProduct applies seller-editable fields after confirming ownership.
-func (s *Service) UpdateProduct(ctx context.Context, sellerID string, id uint, in *domain.Product) (*domain.Product, error) {
+// stockWas is the stock the seller saw while editing; nil stores in.Stock as given.
+func (s *Service) UpdateProduct(ctx context.Context, sellerID string, id uint, in *domain.Product, stockWas *int) (*domain.Product, error) {
 	existing, err := s.repo.GetProduct(ctx, id)
 	if err != nil {
 		return nil, err
@@ -105,10 +106,10 @@ func (s *Service) UpdateProduct(ctx context.Context, sellerID string, id uint, i
 	if in.FgColor != "" {
 		existing.FgColor = in.FgColor
 	}
-	if err := s.repo.UpdateProduct(ctx, existing); err != nil {
+	if err := s.repo.UpdateProduct(ctx, existing, stockWas); err != nil {
 		return nil, err
 	}
-	return existing, nil
+	return s.repo.GetProduct(ctx, id)
 }
 
 func (s *Service) DeleteProduct(ctx context.Context, sellerID string, id uint) error {

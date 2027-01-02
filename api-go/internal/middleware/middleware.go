@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"runtime/debug"
 	"strings"
 	"sync"
@@ -199,11 +200,25 @@ func (rl *IPRateLimiter) cleanup(ctx context.Context) {
 	}
 }
 
+// network is who a limit applies to. One home or phone line owns a whole IPv6
+// /64 block and can change address inside it at will, so the block counts as one.
+func network(ip string) string {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil || addr.Unmap().Is4() {
+		return ip
+	}
+	p, err := addr.Prefix(64)
+	if err != nil {
+		return ip
+	}
+	return p.String()
+}
+
 // RateLimiter returns a middleware that limits requests by (route, IP).
 // r: tokens per second; b: burst size.
 func (rl *IPRateLimiter) RateLimit(r rate.Limit, b int) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		key := c.FullPath() + "|" + c.ClientIP()
+		key := c.FullPath() + "|" + network(c.ClientIP())
 		rl.mu.Lock()
 		cl, exists := rl.limiters[key]
 		if !exists {

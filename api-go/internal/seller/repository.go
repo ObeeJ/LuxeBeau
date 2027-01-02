@@ -19,7 +19,7 @@ type Repository interface {
 	ListProducts(ctx context.Context, sellerID string) ([]domain.Product, error)
 	GetProduct(ctx context.Context, id uint) (*domain.Product, error)
 	CreateProduct(ctx context.Context, p *domain.Product) error
-	UpdateProduct(ctx context.Context, p *domain.Product) error
+	UpdateProduct(ctx context.Context, p *domain.Product, stockWas *int) error
 	DeleteProduct(ctx context.Context, id uint) error
 	SlugTaken(ctx context.Context, slug string) (bool, error)
 	ListSales(ctx context.Context, sellerID string, page *domain.Page) ([]domain.Order, error)
@@ -59,8 +59,21 @@ func (r *gormRepository) CreateProduct(ctx context.Context, p *domain.Product) e
 	return r.db.WithContext(ctx).Create(p).Error
 }
 
-func (r *gormRepository) UpdateProduct(ctx context.Context, p *domain.Product) error {
-	return r.db.WithContext(ctx).Save(p).Error
+// UpdateProduct saves a seller's edit. Stock moves by how much the seller changed
+// it, so units sold while the form was open don't come back on sale.
+func (r *gormRepository) UpdateProduct(ctx context.Context, p *domain.Product, stockWas *int) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		stock := gorm.Expr("?", p.Stock)
+		if stockWas != nil {
+			change := p.Stock - *stockWas
+			stock = gorm.Expr("CASE WHEN stock + ? < 0 THEN 0 ELSE stock + ? END", change, change)
+		}
+		if err := tx.Model(&domain.Product{}).Where("id = ?", p.ID).Update("stock", stock).Error; err != nil {
+			return err
+		}
+		// Sales and reviews change these on their own.
+		return tx.Omit("Stock", "Rating", "ReviewsCount").Save(p).Error
+	})
 }
 
 func (r *gormRepository) DeleteProduct(ctx context.Context, id uint) error {

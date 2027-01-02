@@ -70,6 +70,7 @@ func (h *Handler) SaveStorefront(c *gin.Context) {
 		switch {
 		case errors.Is(err, ErrInvalidHandleFormat),
 			errors.Is(err, ErrInvalidTemplate),
+			errors.Is(err, ErrPhotoNotOurs),
 			errors.Is(err, ErrBioTooLong):
 			response.BadRequest(c, err.Error())
 		case errors.Is(err, ErrHandleReserved),

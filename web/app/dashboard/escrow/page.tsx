@@ -3,6 +3,7 @@
 import { isPartner } from "@/lib/roles";
 import { useState } from "react";
 import { Plus, X } from "@/components/icons";
+import { EscrowLinkForm } from "@/components/dashboard/trust-link-form";
 import { PageHeader, Panel, RecordList, RecordRow, StatusPill } from "@/components/dashboard/widgets";
 import { EmptyState, FieldError, LoadError } from "@/components/site/states";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,7 +17,6 @@ import {
   useMyEscrows,
   useRefundEscrow,
   useReleaseEscrow,
-  type CreateEscrowInput,
 } from "@/lib/queries";
 import { type Escrow } from "@/lib/api";
 import { formatLagosDateTime, formatNaira } from "@/lib/format";
@@ -108,7 +108,7 @@ export default function EscrowCenter() {
                         <Button size="sm" onClick={() => act(fund, e.id, "Funds secured in trust.")} disabled={fund.isPending}>Fund from wallet</Button>
                       ) : e.state === "funded" ? (
                         <>
-                          <Button size="sm" onClick={() => act(release, e.id, "Funds released to the seller.")} disabled={release.isPending}>Confirm received</Button>
+                          <Button size="sm" onClick={() => { if (window.confirm(`Pay the seller ${formatNaira(e.amountNGN)} now? This can't be undone.`)) act(release, e.id, "Funds released to the seller."); }} disabled={release.isPending}>Confirm received</Button>
                           <Button
                             size="sm"
                             variant="outline"
@@ -195,67 +195,5 @@ function ShareLink({ escrow }: { escrow: Escrow }) {
       <Button size="sm" onClick={copy}>Copy link</Button>
       <Button size="sm" variant="outline" onClick={whatsapp}>WhatsApp</Button>
     </>
-  );
-}
-
-/* POST /escrows: the signed-in user is the payee. The API requires a buyer
-   phone because link buyers have no account (escrow/service.go Create). */
-function EscrowLinkForm({ pending, onClose, onSubmit }: { pending: boolean; onClose: () => void; onSubmit: (i: CreateEscrowInput) => void }) {
-  const [title, setTitle] = useState("");
-  const [amount, setAmount] = useState("");
-  const [buyerName, setBuyerName] = useState("");
-  const [buyerPhone, setBuyerPhone] = useState("");
-  const [city, setCity] = useState("");
-  const [error, setError] = useState("");
-
-  const submit = (ev: React.FormEvent) => {
-    ev.preventDefault();
-    const kobo = Math.round(parseFloat(amount) * 100);
-    if (!title.trim()) return setError("Describe what you are selling.");
-    if (!kobo || kobo <= 0) return setError("Enter an amount above zero.");
-    if (!/^0[789][01]\d{8}$/.test(buyerPhone.replace(/\s+/g, ""))) return setError("Enter the buyer's Nigerian phone number, for example 0803 123 4567.");
-    setError("");
-    onSubmit({
-      title: title.trim(),
-      amount: kobo,
-      buyer_name: buyerName.trim() || undefined,
-      buyer_phone: buyerPhone.replace(/\s+/g, ""),
-      delivery_city: city.trim() || undefined,
-    });
-  };
-
-  const field = (label: string, input: React.ReactNode) => (
-    <label className="block">
-      <span className="t-meta mb-1.5 block">{label}</span>
-      {input}
-    </label>
-  );
-
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-end bg-black/40 sm:place-items-center sm:p-4" role="dialog" aria-modal="true" aria-label="New trust link" onKeyDown={e => e.key === "Escape" && onClose()}>
-      <form onSubmit={submit} noValidate className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-surface p-5 shadow-float sm:rounded-[28px] sm:p-6">
-        <div className="flex items-center justify-between">
-          <h2 className="t-display">New trust link</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full transition-colors duration-200 hover:bg-canvas"><X className="h-5 w-5" aria-hidden /></button>
-        </div>
-        <p className="mt-1 text-[14px] tracking-[-0.014em] text-muted">We hold the buyer&apos;s funds and release them to you once they confirm delivery.</p>
-        <div className="mt-5 grid gap-4">
-          {field("What are you selling?", <input value={title} onChange={e => setTitle(e.target.value)} className="lb-input h-11" placeholder="Bridal gele, 2 pieces" />)}
-          <div className="grid gap-4 sm:grid-cols-2">
-            {field("Amount (₦)", <input value={amount} onChange={e => setAmount(e.target.value)} inputMode="decimal" className="lb-input h-11" placeholder="40000" />)}
-            {field("Delivery city", <input value={city} onChange={e => setCity(e.target.value)} className="lb-input h-11" placeholder="Abuja" />)}
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {field("Buyer name", <input value={buyerName} onChange={e => setBuyerName(e.target.value)} className="lb-input h-11" placeholder="Amina" />)}
-            {field("Buyer phone", <input value={buyerPhone} onChange={e => setBuyerPhone(e.target.value)} inputMode="tel" className="lb-input h-11" placeholder="0803 123 4567" />)}
-          </div>
-        </div>
-        <FieldError>{error}</FieldError>
-        <div className="mt-6 flex justify-end gap-3">
-          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={pending}>{pending ? "Creating…" : "Create link"}</Button>
-        </div>
-      </form>
-    </div>
   );
 }

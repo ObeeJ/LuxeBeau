@@ -13,6 +13,9 @@ type OrderItem struct {
 	Qty       int     `gorm:"type:integer;not null" json:"qty"`
 	Price     int64   `gorm:"type:bigint;not null" json:"price"` // Price at checkout, in Kobo
 	// Fulfilment is tracked per item because one order can span sellers.
+	// StockShort is how many of Qty were never taken from stock, because the goods
+	// had sold out by the time a late payment arrived. A refund must not return them.
+	StockShort        int        `gorm:"type:integer;not null;default:0" json:"-"`
 	FulfillmentStatus string     `gorm:"type:varchar(20);not null;default:'pending'" json:"fulfillment_status"` // pending, processing, shipped, delivered
 	TrackingNote      string     `gorm:"type:varchar(200)" json:"tracking_note"`
 	ShippedAt         *time.Time `json:"shipped_at"`
@@ -33,12 +36,12 @@ func FulfillmentRank(stage string) int {
 }
 
 type Order struct {
-	ID             string      `gorm:"type:varchar(50);primaryKey" json:"id"` // LB-XXXXXX
-	BuyerID        string      `gorm:"type:uuid;not null;index:idx_orders_buyer_created,priority:1" json:"buyer_id"`
-	Buyer          User        `gorm:"foreignKey:BuyerID" json:"buyer"`
-	Items          []OrderItem `gorm:"foreignKey:OrderID;constraint:OnDelete:CASCADE" json:"items"`
-	Subtotal       int64       `gorm:"type:bigint;not null" json:"subtotal"`
-	DeliveryFee    int64       `gorm:"type:bigint;not null" json:"delivery_fee"`
+	ID          string      `gorm:"type:varchar(50);primaryKey" json:"id"` // LB-XXXXXX
+	BuyerID     string      `gorm:"type:uuid;not null;index:idx_orders_buyer_created,priority:1" json:"buyer_id"`
+	Buyer       User        `gorm:"foreignKey:BuyerID" json:"buyer"`
+	Items       []OrderItem `gorm:"foreignKey:OrderID;constraint:OnDelete:CASCADE" json:"items"`
+	Subtotal    int64       `gorm:"type:bigint;not null" json:"subtotal"`
+	DeliveryFee int64       `gorm:"type:bigint;not null" json:"delivery_fee"`
 	// PlatformFee is LuxeBeau's fee, paid by the buyer on top of the goods.
 	PlatformFee int64 `gorm:"type:bigint;not null;default:0" json:"platform_fee"`
 	// ProcessingFee is the payment gateway's cut, also paid by the buyer (card
@@ -49,19 +52,19 @@ type Order struct {
 	// own delivery fee, which are held under the old rules.
 	DeliverySplit string `gorm:"type:text" json:"-"`
 	// ReferralToken is the influencer-link visit the buyer came from, if any.
-	ReferralToken string `gorm:"type:varchar(64)" json:"-"`
-	Total         int64  `gorm:"type:bigint;not null" json:"total"`
-	PaymentMethod  string      `gorm:"type:varchar(50);not null" json:"payment_method"`
-	PaymentStatus  string      `gorm:"type:varchar(20);default:'pending'" json:"payment_status"`  // pending, paid, failed, refunded
-	ShippingStatus string      `gorm:"type:varchar(20);default:'pending'" json:"shipping_status"` // pending, processing, shipped, delivered, cancelled
-	Address        string      `gorm:"type:text;not null" json:"address"`
-	City           string      `gorm:"type:varchar(100);not null" json:"city"`
-	State          string      `gorm:"type:varchar(100);not null" json:"state"`
-	Phone          string      `gorm:"type:varchar(20);not null" json:"phone"`
+	ReferralToken  string `gorm:"type:varchar(64)" json:"-"`
+	Total          int64  `gorm:"type:bigint;not null" json:"total"`
+	PaymentMethod  string `gorm:"type:varchar(50);not null" json:"payment_method"`
+	PaymentStatus  string `gorm:"type:varchar(20);default:'pending'" json:"payment_status"`  // pending, paid, failed, refunded
+	ShippingStatus string `gorm:"type:varchar(20);default:'pending'" json:"shipping_status"` // pending, processing, shipped, delivered, cancelled
+	Address        string `gorm:"type:text;not null" json:"address"`
+	City           string `gorm:"type:varchar(100);not null" json:"city"`
+	State          string `gorm:"type:varchar(100);not null" json:"state"`
+	Phone          string `gorm:"type:varchar(20);not null" json:"phone"`
 	// StockReturnedAt is set when an order nobody paid for gave its goods back.
 	StockReturnedAt *time.Time `gorm:"index" json:"-"`
-	CreatedAt      time.Time   `gorm:"index;index:idx_orders_buyer_created,priority:2" json:"created_at"`
-	UpdatedAt      time.Time   `json:"updated_at"`
+	CreatedAt       time.Time  `gorm:"index;index:idx_orders_buyer_created,priority:2" json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
 	// Holds are the escrows holding this order's money, one per seller. They
 	// are loaded on demand and never stored on the order.
 	Holds []OrderHold `gorm:"-" json:"holds,omitempty"`

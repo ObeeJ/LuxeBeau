@@ -66,7 +66,7 @@ func (m *Maintenance) ExpireStale(ctx context.Context) (int, error) {
 				return nil // answered or cancelled in the meantime
 			}
 			claimed = true
-			return releaseSlots(tx, id)
+			return schedule.Release(tx, id)
 		})
 		if err != nil {
 			m.logger.Warn("expire booking failed", slog.String("booking", id), slog.Any("error", err))

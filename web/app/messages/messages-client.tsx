@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Loader2, Send } from "@/components/icons";
@@ -73,6 +73,7 @@ function Bubble({ msg, mine }: { msg: Message; mine: boolean }) {
 
 function Thread({ convId, myId }: { convId: string; myId: string }) {
   const q = useMessages(convId);
+  const qc = useQueryClient();
   const send = useSendMessage();
   const [body, setBody] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
@@ -80,15 +81,38 @@ function Thread({ convId, myId }: { convId: string; myId: string }) {
   const parts = convId.split(":");
   const recipientId = parts[0] === myId ? parts[1] : parts[0];
 
+  const newest = msgs[msgs.length - 1];
+  const oldestId = msgs[0]?.id;
+  const fromBottom = useRef<number | null>(null);
+
   useEffect(() => {
     // Scroll the chat itself, never the page around it.
     const box = listRef.current;
     box?.scrollTo?.({ top: box.scrollHeight });
-  }, [msgs.length]);
+  }, [newest?.id]);
 
+  // Older messages are added above: stay on the one being read.
+  useLayoutEffect(() => {
+    const box = listRef.current;
+    if (!box || fromBottom.current === null) return;
+    box.scrollTop = box.scrollHeight - fromBottom.current;
+    fromBottom.current = null;
+  }, [oldestId]);
+
+  const loadOlder = () => {
+    const box = listRef.current;
+    if (box) fromBottom.current = box.scrollHeight - box.scrollTop;
+    void q.fetchNextPage();
+  };
+
+  // Read on opening, and again for each message that arrives while it is open.
+  const unreadId = newest && newest.sender_id !== myId ? newest.id : undefined;
   useEffect(() => {
-    if (convId) markRead(convId).catch(() => {});
-  }, [convId]);
+    if (!unreadId) return;
+    markRead(convId)
+      .then(() => qc.invalidateQueries({ queryKey: ["me", "conversations"] }))
+      .catch(() => {});
+  }, [convId, unreadId, qc]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,7 +134,16 @@ function Thread({ convId, myId }: { convId: string; myId: string }) {
         ) : msgs.length === 0 ? (
           <EmptyState art="chat" title="Say hello" className="bg-transparent">Ask about a product, a size or a time that suits you.</EmptyState>
         ) : (
-          msgs.map(m => <Bubble key={m.id} msg={m} mine={m.sender_id === myId} />)
+          <>
+            {q.hasNextPage && (
+              <div className="pb-2 text-center">
+                <Button size="sm" variant="outline" onClick={loadOlder} disabled={q.isFetchingNextPage}>
+                  {q.isFetchingNextPage ? "Loading…" : "Show older messages"}
+                </Button>
+              </div>
+            )}
+            {msgs.map(m => <Bubble key={m.id} msg={m} mine={m.sender_id === myId} />)}
+          </>
         )}
       </div>
       {send.isError && <p role="alert" className="px-4 pb-1 text-[13px] text-destructive">Your message wasn&apos;t sent. Please try again.</p>}

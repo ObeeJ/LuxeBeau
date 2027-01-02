@@ -48,7 +48,7 @@ jobs:
       # One package at a time (-p 1): these tests share one database and drop
       # their own tables first, so they must not run in parallel.
       - name: Test against PostgreSQL
-        run: go test -race -count=1 -p 1 ./internal/order ./internal/review ./internal/social ./internal/messaging ./internal/promotion ./internal/escrow
+        run: go test -race -count=1 -p 1 ./internal/order ./internal/review ./internal/social ./internal/messaging ./internal/promotion ./internal/escrow ./internal/auth
         env:
           LUXEBEAU_TEST_PG_DSN: host=localhost port=5432 user=postgres password=pw dbname=t sslmode=disable
           TEST_PG_DSN: host=localhost port=5432 user=postgres password=pw dbname=t sslmode=disable

@@ -222,6 +222,8 @@ export interface SellerProductInput {
   original_price?: number;
   category: string;
   stock: number;
+  /** What the edit form showed at first: the server applies the difference, so sales made meanwhile are kept. */
+  stock_was?: number;
   badge?: string;
   blurb?: string;
   details?: string[];
@@ -523,11 +525,14 @@ export function useResetPassword() {
   });
 }
 
+/* Only the server can end a session: its cookies can't be cleared from here. So a
+   failed call is thrown, never passed off as signed out. */
 export async function logout() {
   try {
     await apiFetch("/auth/logout", z.object({ message: z.string() }), { method: "POST" });
-  } catch {
-    /* Cookies are cleared server-side; a failed call still signs out locally. */
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) return; // already signed out
+    throw e;
   }
 }
 

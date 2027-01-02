@@ -79,14 +79,14 @@ func TestUpdateAndDelete_EnforceOwnership(t *testing.T) {
 	p, _ := s.CreateProduct(ctx, sellerA, &domain.Product{Name: "Owned", Brand: "b", Price: 1000, Category: "Body"})
 
 	// Seller B cannot update or delete seller A's product.
-	if _, err := s.UpdateProduct(ctx, sellerB, p.ID, &domain.Product{Name: "Hijack", Brand: "b", Price: 1000, Category: "Body"}); err == nil {
+	if _, err := s.UpdateProduct(ctx, sellerB, p.ID, &domain.Product{Name: "Hijack", Brand: "b", Price: 1000, Category: "Body"}, nil); err == nil {
 		t.Fatal("expected ownership error on update")
 	}
 	if err := s.DeleteProduct(ctx, sellerB, p.ID); err == nil {
 		t.Fatal("expected ownership error on delete")
 	}
 	// Owner can update.
-	updated, err := s.UpdateProduct(ctx, sellerA, p.ID, &domain.Product{Name: "Renamed", Brand: "b", Price: 2000, Category: "Body", Stock: 7})
+	updated, err := s.UpdateProduct(ctx, sellerA, p.ID, &domain.Product{Name: "Renamed", Brand: "b", Price: 2000, Category: "Body", Stock: 7}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

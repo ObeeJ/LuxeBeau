@@ -473,11 +473,13 @@ func (s *Service) ConfirmPayment(ctx context.Context, n domain.PaymentNotice) (d
 			return err
 		}
 
-		// Only a pending, unpaid ad can be settled. Anything else is a replay
-		// (Paystack retries) and must not revive the ad or credit the platform
-		// a second time; the outcome stays "ignored".
+		// Only a pending, unpaid ad can be settled. Anything else must not revive
+		// the ad or credit the platform a second time; the outcome stays "ignored".
 		if current.Status != domain.PromotionStatusPending || current.PaidAt != nil {
-			return nil
+			if current.PaidAt != nil && current.PaymentRef == n.Reference {
+				return nil // the same payment reported again
+			}
+			return s.returnPayment(tx, &current, n)
 		}
 
 		now := time.Now().UTC()
@@ -526,6 +528,29 @@ func (s *Service) ConfirmPayment(ctx context.Context, n domain.PaymentNotice) (d
 	}
 
 	return outcome, nil
+}
+
+// returnPayment gives a card payment an ad can't use back to its owner's wallet:
+// one already paid from the wallet, or stopped by an admin meanwhile. Each ad has
+// one card reference, and the caller holds its lock, so it is returned once.
+func (s *Service) returnPayment(tx *gorm.DB, ad *domain.FeaturedAd, n domain.PaymentNotice) error {
+	var done int64
+	if err := tx.Model(&domain.LedgerEntry{}).
+		Where("escrow_id = ? AND type = ?", "ad-"+ad.ID, "overpayment").Count(&done).Error; err != nil || done > 0 {
+		return err
+	}
+	res := tx.Model(&domain.Wallet{}).Where("user_id = ?", ad.MerchantID).Update("balance", gorm.Expr("balance + ?", n.Amount))
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return fmt.Errorf("wallet for %s is missing; cannot return the payment for ad %s", ad.MerchantID, ad.ID)
+	}
+	s.logger.Warn("ad payment returned to the seller's wallet", slog.String("ad_id", ad.ID), slog.Int64("amount_kobo", n.Amount))
+	return tx.Create(&domain.LedgerEntry{
+		EscrowID: "ad-" + ad.ID, Type: "overpayment", FromAccount: "gateway", ToAccount: ad.MerchantID,
+		Amount: n.Amount, Memo: n.Reference, CreatedAt: time.Now().UTC(),
+	}).Error
 }
 
 func (s *Service) ListActive(ctx context.Context, limit int) ([]domain.FeaturedAd, error) {

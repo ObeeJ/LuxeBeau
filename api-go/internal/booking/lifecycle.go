@@ -19,6 +19,7 @@ var (
 	ErrAlreadyStarted = errors.New("the appointment has already started")
 	ErrNotStartedYet  = errors.New("the appointment hasn't started yet")
 	ErrNotConfirmed   = errors.New("only a confirmed booking can be closed")
+	ErrOwnService     = errors.New("you can't book your own services")
 	ErrNotPending     = errors.New("this request is no longer waiting for an answer")
 )
 
@@ -43,12 +44,6 @@ func (s *bookingService) loadFull(ctx context.Context, id string) (*domain.Booki
 		return nil, err
 	}
 	return &b, nil
-}
-
-// releaseSlots frees every slot a booking was holding.
-func releaseSlots(tx *gorm.DB, bookingID string) error {
-	return tx.Model(&domain.BookingSlot{}).Where("booking_id = ?", bookingID).
-		Updates(map[string]any{"reserved": false, "booking_id": ""}).Error
 }
 
 // expiryFor is when an unanswered request is cancelled automatically: a day
@@ -115,7 +110,7 @@ func (s *bookingService) CancelBooking(ctx context.Context, bookingID, actorID s
 		if res.RowsAffected == 0 {
 			return ErrNotCancellable
 		}
-		return releaseSlots(tx, b.ID)
+		return schedule.Release(tx, b.ID)
 	})
 	if err != nil {
 		return nil, err

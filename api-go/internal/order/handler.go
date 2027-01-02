@@ -134,7 +134,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	idempKey := strings.TrimSpace(c.GetHeader("Idempotency-Key"))
 	var claimID uint
 	if idempKey != "" && h.db != nil {
-		outcome, id, stored := h.claimIdempotency(c.Request.Context(), idempKey, buyerID)
+		outcome, id, stored := h.claimIdempotency(c.Request.Context(), idempKey, buyerID, requestHash(req))
 		switch outcome {
 		case idemReplay:
 			var body gin.H
@@ -148,6 +148,9 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 			return
 		case idemBusy:
 			response.Conflict(c, "This order is already being placed. Please wait a moment, then check your orders.")
+			return
+		case idemMismatch:
+			response.Conflict(c, "Your bag or details changed since this order was sent. Please check your orders, then place it again.")
 			return
 		case idemUnavailable:
 			response.Fail(c, http.StatusServiceUnavailable, "TRY_AGAIN", "We couldn't place your order safely right now. Please try again in a moment.")

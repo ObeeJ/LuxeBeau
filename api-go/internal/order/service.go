@@ -375,6 +375,9 @@ func (s *orderService) VerifyPayment(ctx context.Context, orderID string, refere
 	if err != nil {
 		return nil, fmt.Errorf("confirm payment: %w", err)
 	}
+	if outcome == domain.PaymentAmountInvalid {
+		return nil, fmt.Errorf("payment for %s is not in naira or not the order total", order.ID)
+	}
 	s.logger.Info("payment verified via Paystack API", slog.String("order", order.ID), slog.String("outcome", string(outcome)))
 
 	return s.GetOrderDetails(ctx, orderID)

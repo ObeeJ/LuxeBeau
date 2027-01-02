@@ -226,6 +226,9 @@ func (s *Service) RetryPending(ctx context.Context, olderThan time.Duration) (in
 	if olderThan > 0 {
 		q = q.Where("created_at < ?", time.Now().Add(-olderThan).UTC())
 	}
+	// Stop well before ExpireStuck asks the bank, so it never asks about a
+	// transfer sent a moment ago and wrongly hears "no such transfer".
+	q = q.Where("created_at > ?", time.Now().Add(-GiveUpAfter+time.Hour).UTC())
 	var pending []domain.Withdrawal
 	if err := q.Order("id").Limit(50).Find(&pending).Error; err != nil {
 		return 0, err
@@ -238,6 +241,48 @@ func (s *Service) RetryPending(ctx context.Context, olderThan time.Duration) (in
 		}
 	}
 	return started, nil
+}
+
+// GiveUpAfter is how long an unsent payout is retried before the money goes back.
+const GiveUpAfter = 24 * time.Hour
+
+// SettleProcessing asks the bank about payouts it accepted but never reported
+// back on, for when its message was missed, and applies the answer exactly as
+// the message would have. An unclear answer changes nothing.
+func (s *Service) SettleProcessing(ctx context.Context, olderThan time.Duration) (int, error) {
+	var waiting []domain.Withdrawal
+	if err := s.db.WithContext(ctx).
+		Where("state = ? AND reference <> ? AND updated_at < ?", domain.WithdrawalProcessing, "", time.Now().Add(-olderThan).UTC()).
+		Order("updated_at").Limit(50).Find(&waiting).Error; err != nil {
+		return 0, err
+	}
+	settled := 0
+	for i := range waiting {
+		w := &waiting[i]
+		status, found, err := s.bank.VerifyTransfer(ctx, w.Reference)
+		if err != nil {
+			s.logger.Warn("cannot check a processing withdrawal with the bank; leaving it",
+				slog.Uint64("withdrawal", uint64(w.ID)), slog.Any("error", err))
+			continue
+		}
+		if found && (status == "success" || status == "failed" || status == "reversed") {
+			if err := s.HandleWebhook(ctx, "transfer."+status, w.Reference); err != nil {
+				return settled, err
+			}
+			settled++
+			continue
+		}
+		if !found {
+			s.logger.Error("the bank has no record of a payout it accepted; check it by hand", slog.Uint64("withdrawal", uint64(w.ID)))
+		}
+		// Ask again after another wait, and let others have their turn.
+		if err := s.db.WithContext(ctx).Model(&domain.Withdrawal{}).
+			Where("id = ? AND state = ?", w.ID, domain.WithdrawalProcessing).
+			Update("updated_at", time.Now().UTC()).Error; err != nil {
+			return settled, err
+		}
+	}
+	return settled, nil
 }
 
 // ExpireStuck gives up on payouts that were debited but have sat unsent for
@@ -307,7 +352,9 @@ func (s *Service) HandleWebhook(ctx context.Context, event, reference string) er
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var w domain.Withdrawal
 		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Where("reference = ? OR idempotency_key = ?", reference, reference).
+			// Never by the partner's own key: they choose it, so it could be made
+			// to look like another withdrawal's reference.
+			Where("reference = ?", reference).
 			First(&w).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil // not ours
@@ -326,6 +373,10 @@ func (s *Service) HandleWebhook(ctx context.Context, event, reference string) er
 					}
 				}
 				return tx.Model(&w).Update("state", domain.WithdrawalSucceeded).Error
+			}
+			if w.State != domain.WithdrawalSucceeded {
+				s.logger.Error("the bank paid a withdrawal whose money was already returned; recover it by hand",
+					slog.Uint64("withdrawal", uint64(w.ID)), slog.String("state", w.State))
 			}
 		case "transfer.failed":
 			if open {

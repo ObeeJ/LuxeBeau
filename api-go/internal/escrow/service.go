@@ -4,6 +4,7 @@ import (
 	"context"
 	crand "crypto/rand"
 	"encoding/base32"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -151,11 +152,20 @@ func (s *Service) Fund(ctx context.Context, id string) (*domain.Escrow, error) {
 // Release pays the payee (minus fee). Callable by the buyer (delivery confirmed)
 // or, via Resolve, by an admin. `actorID` must be the buyer unless admin==true.
 func (s *Service) Release(ctx context.Context, id, actorID string, admin bool) (*domain.Escrow, error) {
+	return s.release(ctx, id, actorID, admin, nil)
+}
+
+// release does the work of Release. stillDue, when given, is checked once the
+// escrow is locked, and a false answer stops the payment.
+func (s *Service) release(ctx context.Context, id, actorID string, admin bool, stillDue func(*domain.Escrow) bool) (*domain.Escrow, error) {
 	var released *domain.Escrow
 	err := s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		e, err := s.lockedGet(tx, id)
 		if err != nil {
 			return err
+		}
+		if stillDue != nil && !stillDue(e) {
+			return errNoLongerDue
 		}
 		// An admin may decide for others, never for a payment they would receive.
 		if (!admin || e.PayeeID == actorID) && e.BuyerID != actorID {
@@ -301,6 +311,8 @@ func (s *Service) Resolve(ctx context.Context, id, actorID, decision string) (*d
 	}
 }
 
+var errNoLongerDue = errors.New("escrow is no longer due for automatic release")
+
 // SweepAutoReleases releases funded escrows whose window has elapsed. A cron job
 // calls this; it returns the number released.
 func (s *Service) SweepAutoReleases(ctx context.Context) (int, error) {
@@ -312,9 +324,17 @@ func (s *Service) SweepAutoReleases(ctx context.Context) (int, error) {
 		Find(&due).Error; err != nil {
 		return 0, err
 	}
+	// The list is already ageing: the buyer may have opened a dispute since.
+	stillDue := func(e *domain.Escrow) bool {
+		return e.State == domain.EscrowFunded && e.ReleaseEligibleAt != nil && !e.ReleaseEligibleAt.After(time.Now())
+	}
 	n := 0
 	for i := range due {
-		if _, err := s.Release(ctx, due[i].ID, "", true); err != nil {
+		_, err := s.release(ctx, due[i].ID, "", true, stillDue)
+		if errors.Is(err, errNoLongerDue) {
+			continue
+		}
+		if err != nil {
 			s.logger.Warn("auto-release failed", slog.String("escrow", due[i].ID), slog.Any("error", err))
 			continue
 		}

@@ -14,6 +14,8 @@ import {
   Upload,
   AlertCircle,
 } from "@/components/icons";
+import { getFriendlyErrorMessage } from "@/lib/errors";
+import { LoadError } from "@/components/site/states";
 import { Button } from "@/components/ui/button";
 import { ImageField } from "@/components/dashboard/image-field";
 import {
@@ -44,7 +46,7 @@ const TEMPLATES = [
 
 export function StorefrontEditor({ role, hasItems }: StorefrontEditorProps) {
   const user = useAuth((s) => s.user);
-  const { data: sf, isLoading } = useMyStorefront();
+  const { data: sf, isLoading, isError, refetch } = useMyStorefront();
   const saveMutation = useSaveStorefront();
 
   // Form State
@@ -66,6 +68,7 @@ export function StorefrontEditor({ role, hasItems }: StorefrontEditorProps) {
   // Populate from existing storefront
   useEffect(() => {
     if (sf) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- fills the form once the saved page arrives
       setHandle(sf.handle);
       setTemplateId(sf.template_id || (role === "artisan" ? "studio" : "editorial"));
       setLogoUrl(sf.logo_url || null);
@@ -95,6 +98,7 @@ export function StorefrontEditor({ role, hasItems }: StorefrontEditorProps) {
   useEffect(() => {
     const clean = handle.trim().toLowerCase();
     if (!clean || clean.length < 3) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the check is a timed request, so its result lives in state
       setHandleStatus("invalid");
       setHandleMessage("Handle must be at least 3 characters");
       return;
@@ -198,13 +202,17 @@ export function StorefrontEditor({ role, hasItems }: StorefrontEditorProps) {
         live,
       });
       setFeedbackMsg({ type: "success", text: "Storefront configuration saved successfully!" });
-    } catch (err: any) {
-      setFeedbackMsg({ type: "error", text: err.message || "Failed to save storefront configuration" });
+    } catch (err) {
+      setFeedbackMsg({ type: "error", text: getFriendlyErrorMessage(err, "We couldn't save your storefront. Please try again.") });
     }
   };
 
   if (isLoading) {
     return <div className="p-8 text-center text-muted">Loading storefront configuration...</div>;
+  }
+  // Never show an empty form over a page that exists: saving it would wipe the page.
+  if (isError && !sf) {
+    return <LoadError onRetry={() => refetch()} message="We couldn't load your storefront. Nothing has changed." />;
   }
 
   return (
@@ -528,8 +536,8 @@ export function StorefrontEditor({ role, hasItems }: StorefrontEditorProps) {
             <div
               className="mt-3 rounded-[24px] bg-neutral-950 overflow-hidden border border-neutral-800 shadow-2xl transition-all"
               style={{
-                ["--sf-accent" as any]: activeAccent,
-                ["--sf-on-accent" as any]: activeOnAccent,
+                ["--sf-accent" as string]: activeAccent,
+                ["--sf-on-accent" as string]: activeOnAccent,
               }}
             >
               {/* Mock Banner */}

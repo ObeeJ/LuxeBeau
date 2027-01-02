@@ -127,3 +127,18 @@ describe("schemas", () => {
     expect(r.withdrawal.state).toBe("processing");
   });
 });
+
+describe("the one-time key of a withdrawal", () => {
+  it("is reused until the server gives a definite answer", async () => {
+    let n = 0;
+    Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: () => `key-${++n}` });
+    const { withdrawalKey, withdrawalAnswered } = await import("./withdrawals");
+    const first = withdrawalKey("me|500000|058|0123456789");
+    withdrawalAnswered(undefined, false); // connection dropped
+    expect(withdrawalKey("me|500000|058|0123456789")).toBe(first);
+    expect(withdrawalKey("someone-else|500000|058|0123456789")).not.toBe(first);
+    const k = withdrawalKey("me|500000|058|0123456789");
+    withdrawalAnswered(201, true);
+    expect(withdrawalKey("me|500000|058|0123456789")).not.toBe(k);
+  });
+});

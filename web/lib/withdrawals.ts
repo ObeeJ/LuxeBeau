@@ -168,6 +168,20 @@ export function afterResult(store: KeyStore, status: number | undefined, ok: boo
   return isDefiniteResult(status, ok) ? null : store;
 }
 
+/* The key of an attempt whose outcome isn't known yet. Kept here rather than in the
+   form, so leaving the tab and trying again can't send the same money twice. */
+let pending: KeyStore = null;
+
+export function withdrawalKey(sig: string): string {
+  const next = keyForAttempt(pending, sig);
+  pending = next.store;
+  return next.key;
+}
+
+export function withdrawalAnswered(status: number | undefined, ok: boolean) {
+  pending = afterResult(pending, status, ok);
+}
+
 /* ── API + hooks ────────────────────────────────────────────── */
 
 export type WithdrawInput = { amount: number; bank_code: string; account_number: string; account_name: string };

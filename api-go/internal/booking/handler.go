@@ -102,6 +102,9 @@ func (h *BookingHandler) CreateBooking(c *gin.Context) {
 	case errors.Is(err, ErrSlotTaken):
 		response.Conflict(c, "That time was just taken. Please pick another slot.")
 		return
+	case errors.Is(err, ErrOwnService):
+		response.BadRequest(c, "You can't book your own services.")
+		return
 	case errors.Is(err, ErrVisitUnavailable):
 		response.BadRequest(c, "This artisan doesn't offer that type of appointment.")
 		return
@@ -378,7 +381,16 @@ func (h *BookingHandler) CancelBooking(c *gin.Context) {
 		return
 	}
 	h.notifyCancelled(b, mail.CancelEmail{By: b.CancelledBy, Reason: b.CancelReason, Late: b.LateCancel})
-	response.OK(c, gin.H{"booking": b})
+	response.OK(c, gin.H{"booking": withoutAccounts(b)})
+}
+
+// withoutAccounts trims both people on a booking to what each may see of the
+// other. Use it after the emails are queued: they need the full accounts.
+func withoutAccounts(b *domain.Booking) *domain.Booking {
+	out := *b
+	trim := func(u domain.User) domain.User { return domain.User{ID: u.ID, Name: u.Name, Verified: u.Verified} }
+	out.Buyer, out.Artisan.User = trim(b.Buyer), trim(b.Artisan.User)
+	return &out
 }
 
 // notifyCancelled emails whoever didn't cancel, plus a receipt to the client
@@ -419,7 +431,7 @@ func (h *BookingHandler) closeBooking(c *gin.Context, finish func(ctx context.Co
 		response.InternalError(c, "We couldn't update this booking. Please try again.")
 		return
 	}
-	response.OK(c, gin.H{"booking": b})
+	response.OK(c, gin.H{"booking": withoutAccounts(b)})
 }
 
 // CompleteBooking: the artisan marks a finished appointment as completed.

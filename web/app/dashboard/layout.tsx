@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LogOut } from "@/components/icons";
 import SiteShell, { Container } from "@/components/site/shell";
+import { useToast } from "@/components/ui/slide-in-notifications";
 import { useAuth } from "@/lib/store";
 import { logout } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -31,13 +32,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const router = useRouter();
   const user = useAuth(s => s.user);
   const signOut = useAuth(s => s.signOut);
+  const { toast } = useToast();
   const [mounted, setMounted] = useState(false);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setMounted(true), []);
 
   /* Revoke the server session (and its cookies) before clearing local state. */
   const handleSignOut = async () => {
-    await logout();
+    try {
+      await logout();
+    } catch {
+      toast("You're still signed in. We couldn't reach LuxeBeau to sign you out. Please try again.", "error");
+      return;
+    }
     signOut();
     router.push("/");
   };
