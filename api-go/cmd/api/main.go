@@ -421,7 +421,8 @@ func main() {
 
 	// ── Protected Routes ────────────────────────────────────
 	protected := v1.Group("")
-	protected.Use(auth.AuthMiddleware(authService))
+	// Recorded here, not only under /admin: admins can also release, refund and cancel on the shared routes.
+	protected.Use(auth.AuthMiddleware(authService), middleware.RecordAdminActions(db, logger))
 	{
 		// Auth
 		protected.GET("/auth/me", authHandler.Me)
@@ -524,7 +525,7 @@ func main() {
 
 		// ── Admin console (internal only) ────────────────────
 		adminGroup := protected.Group("/admin")
-		adminGroup.Use(auth.RequireRole("admin"), middleware.RecordAdminActions(db, logger))
+		adminGroup.Use(auth.RequireRole("admin"))
 		{
 			adminGroup.GET("/applications", adminHandler.ListApplications)
 			adminGroup.GET("/users", adminHandler.ListUsers)

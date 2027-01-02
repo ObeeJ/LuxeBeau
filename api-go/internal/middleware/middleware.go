@@ -47,6 +47,8 @@ func validRequestID(id string) bool {
 func Logger(logger *slog.Logger) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		start := time.Now()
+		// Keep the visitor's own context: Deadline swaps in one that is always cancelled by the time we log.
+		visitor := c.Request.Context()
 		path := c.Request.URL.Path
 		raw := c.Request.URL.RawQuery
 
@@ -72,7 +74,7 @@ func Logger(logger *slog.Logger) gin.HandlerFunc {
 			attrs = append(attrs, slog.String("user", id))
 		}
 		switch {
-		case status >= 500 && errors.Is(c.Request.Context().Err(), context.Canceled):
+		case status >= 500 && errors.Is(visitor.Err(), context.Canceled):
 			// They closed the page before we answered; nothing broke.
 			logger.Info("HTTP Request abandoned: visitor left", attrs...)
 		case status >= 500:
