@@ -18,6 +18,7 @@ import (
 	"gorm.io/gorm"
 
 	"luxebeau/internal/admin"
+	"luxebeau/internal/audit"
 	"luxebeau/internal/auth"
 	"luxebeau/internal/booking"
 	"luxebeau/internal/catalog"
@@ -73,6 +74,9 @@ func main() {
 	sqlDB, _ := db.DB()
 	sqlDB.SetMaxIdleConns(10)
 	sqlDB.SetMaxOpenConns(50)
+	// Retire connections now and then, so one the pooler has quietly dropped isn't kept.
+	sqlDB.SetConnMaxIdleTime(5 * time.Minute)
+	sqlDB.SetConnMaxLifetime(30 * time.Minute)
 
 	logger.Info("Connected to PostgreSQL")
 
@@ -110,6 +114,7 @@ func main() {
 		&domain.UserProfile{},
 		&domain.Conversation{},
 		&domain.Message{},
+		&domain.AdminAction{},
 	); err != nil {
 		logger.Error("Auto-migration failed", slog.Any("error", err))
 		os.Exit(1)
@@ -519,7 +524,7 @@ func main() {
 
 		// ── Admin console (internal only) ────────────────────
 		adminGroup := protected.Group("/admin")
-		adminGroup.Use(auth.RequireRole("admin"))
+		adminGroup.Use(auth.RequireRole("admin"), middleware.RecordAdminActions(db, logger))
 		{
 			adminGroup.GET("/applications", adminHandler.ListApplications)
 			adminGroup.GET("/users", adminHandler.ListUsers)
@@ -572,6 +577,7 @@ func main() {
 		jobs.Task{Name: "expire unanswered bookings", Run: bookingJobs.ExpireStale},
 		jobs.Task{Name: "booking reminders", Run: bookingJobs.SendReminders},
 		jobs.Task{Name: "influencer payouts", Run: withdrawalService.PayInfluencers},
+		jobs.Every(24*time.Hour, jobs.Task{Name: "daily money check", Run: audit.Daily(db, logger, mailer.MoneyAlert)}),
 		// A bank payout that was debited but never reached Paystack is resent
 		// (with its original reference, so it can never be paid twice).
 		jobs.Task{Name: "retry stuck withdrawals", Run: func(ctx context.Context) (int, error) {

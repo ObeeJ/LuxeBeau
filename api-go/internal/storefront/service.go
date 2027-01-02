@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"gorm.io/gorm"
@@ -48,12 +49,12 @@ type PublicOwner struct {
 }
 
 type PublicStorefrontResponse struct {
-	Storefront      *domain.Storefront `json:"storefront"`
-	Owner           PublicOwner        `json:"owner"`
-	Products        []domain.Product   `json:"products,omitempty"`
-	Artisan         *domain.Artisan    `json:"artisan,omitempty"`
-	RedirectHandle  string             `json:"redirect_handle,omitempty"`
-	IsOwner         bool               `json:"is_owner"`
+	Storefront     *domain.Storefront `json:"storefront"`
+	Owner          PublicOwner        `json:"owner"`
+	Products       []domain.Product   `json:"products,omitempty"`
+	Artisan        *domain.Artisan    `json:"artisan,omitempty"`
+	RedirectHandle string             `json:"redirect_handle,omitempty"`
+	IsOwner        bool               `json:"is_owner"`
 }
 
 func (s *Service) GetMyStorefront(ctx context.Context, userID string) (*domain.Storefront, error) {
@@ -238,7 +239,9 @@ func (s *Service) GetPublicStorefront(ctx context.Context, handle string, caller
 	// Increment total views asynchronously if not owner
 	if !isOwner {
 		go func(id uint) {
-			_ = s.repo.IncrementViews(context.Background(), id)
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_ = s.repo.IncrementViews(ctx, id)
 		}(sf.ID)
 	}
 

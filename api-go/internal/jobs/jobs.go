@@ -62,3 +62,22 @@ func runOne(ctx context.Context, logger *slog.Logger, t Task) {
 		logger.Info("background task finished", slog.String("task", t.Name), slog.Int("handled", n))
 	}
 }
+
+// Every makes a task run at most once per gap, for work that is too heavy or too
+// noisy for every round. A failed run is tried again next round. A restart
+// starts the clock again, so the task must be harmless to repeat.
+func Every(gap time.Duration, t Task) Task {
+	var last time.Time
+	run := t.Run
+	t.Run = func(ctx context.Context) (int, error) {
+		if !last.IsZero() && time.Since(last) < gap {
+			return 0, nil
+		}
+		n, err := run(ctx)
+		if err == nil {
+			last = time.Now()
+		}
+		return n, err
+	}
+	return t
+}

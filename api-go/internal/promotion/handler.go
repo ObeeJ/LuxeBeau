@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -42,7 +43,11 @@ func (h *Handler) ListActive(c *gin.Context) {
 	// A visitor sees the first ad; the others wait behind the dots. Only the one
 	// on show counts as viewed, because sellers judge the price by this number.
 	if len(ads) > 0 {
-		go func(id string) { _ = h.service.RecordImpression(context.Background(), id) }(ads[0].ID)
+		go func(id string) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_ = h.service.RecordImpression(ctx, id)
+		}(ads[0].ID)
 	}
 
 	response.OK(c, gin.H{"ads": ads})

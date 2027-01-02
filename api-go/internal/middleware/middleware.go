@@ -2,8 +2,10 @@ package middleware
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -22,13 +24,24 @@ const RequestIDHeader = "X-Request-Id"
 func RequestID() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		id := c.GetHeader(RequestIDHeader)
-		if id == "" {
+		if !validRequestID(id) {
 			id = uuid.NewString()
 		}
 		c.Set(RequestIDKey, id)
 		c.Header(RequestIDHeader, id)
 		c.Next()
 	}
+}
+
+// validRequestID keeps a caller's id only if it is short and plain, because it
+// is copied into every log line.
+func validRequestID(id string) bool {
+	if id == "" || len(id) > 64 {
+		return false
+	}
+	return !strings.ContainsFunc(id, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_' || r == '.')
+	})
 }
 
 func Logger(logger *slog.Logger) gin.HandlerFunc {
@@ -55,9 +68,18 @@ func Logger(logger *slog.Logger) gin.HandlerFunc {
 			slog.String("ip", c.ClientIP()),
 			slog.Any("request_id", requestID),
 		}
-		if status >= 400 {
+		if id := c.GetString("userID"); id != "" {
+			attrs = append(attrs, slog.String("user", id))
+		}
+		switch {
+		case status >= 500 && errors.Is(c.Request.Context().Err(), context.Canceled):
+			// They closed the page before we answered; nothing broke.
+			logger.Info("HTTP Request abandoned: visitor left", attrs...)
+		case status >= 500:
+			logger.Error("HTTP Request Failed", attrs...)
+		case status >= 400:
 			logger.Warn("HTTP Request Error", attrs...)
-		} else {
+		default:
 			logger.Info("HTTP Request Completed", attrs...)
 		}
 	}
@@ -67,7 +89,8 @@ func Recovery(logger *slog.Logger) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		defer func() {
 			if err := recover(); err != nil {
-				logger.Error("Panic recovered", slog.Any("error", err))
+				logger.Error("Panic recovered", slog.Any("error", err), slog.String("path", c.Request.URL.Path),
+					slog.String("request_id", c.GetString(RequestIDKey)), slog.String("stack", string(debug.Stack())))
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"success": false,
 					"error": gin.H{
@@ -102,6 +125,7 @@ func CORS(allowedOrigins []string) gin.HandlerFunc {
 			c.Writer.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, PUT, DELETE, OPTIONS")
 			c.Writer.Header().Set("Access-Control-Max-Age", "600")
 		}
+		c.Writer.Header().Set("X-Content-Type-Options", "nosniff")
 		if c.Request.Method == http.MethodOptions {
 			c.AbortWithStatus(http.StatusNoContent)
 			return

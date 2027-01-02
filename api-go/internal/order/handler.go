@@ -238,7 +238,11 @@ func (h *OrderHandler) QuoteOrder(c *gin.Context) {
 	}
 	price, err := h.service.QuoteCheckout(c.Request.Context(), items, req.City, req.PayMethod)
 	if err != nil {
-		h.logger.Warn("order quote failed", slog.Any("error", err))
+		if msg := err.Error(); !strings.Contains(msg, "not found") && !strings.Contains(msg, "invalid quantity") {
+			h.logger.Error("order quote failed", slog.String("request_id", c.GetString(middleware.RequestIDKey)), slog.Any("error", err))
+			response.InternalError(c, "We couldn't work out your total just now. Please try again.")
+			return
+		}
 		response.Conflict(c, "We couldn't price that bag. Check the items and try again.")
 		return
 	}

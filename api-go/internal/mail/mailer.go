@@ -308,6 +308,16 @@ func (m *Mailer) PartnerApproved(ctx context.Context, to, name, role string) err
 	}, "You're approved", intro, nil, "", Button{"Open your studio", link})
 }
 
+// MoneyAlert tells an admin that wallets or held payments don't match the records.
+func (m *Mailer) MoneyAlert(ctx context.Context, to string, wallets, payments int) error {
+	intro := fmt.Sprintf("Our daily money check found %d wallet(s) and %d held payment(s) that don't match the records. Nothing was changed. Please look into it before approving withdrawals.", wallets, payments)
+	return m.notice(ctx, to, page{
+		Subject:    "Action needed: LuxeBeau money check found a mismatch",
+		Preheader:  "Some balances don't match the records.",
+		FooterNote: "You received this because you are a LuxeBeau admin.",
+	}, "Money check needs attention", intro, nil, "The details are in the API logs.", Button{"Open admin", m.appURL + "/dashboard/admin"})
+}
+
 // FulfilmentEmail describes a seller's progress on part of an order.
 type FulfilmentEmail struct {
 	OrderID string
