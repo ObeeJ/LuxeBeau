@@ -17,7 +17,11 @@
 const crypto = require("crypto");
 
 const API_BASE = process.env.API_BASE || "https://luxebeau-api.onrender.com/api/v1";
-const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY || "sk_test_e99eb614f281d0953422461442593ffc90b370fa";
+const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY;
+if (!PAYSTACK_SECRET) {
+  console.error("Set PAYSTACK_SECRET_KEY first.");
+  process.exit(1);
+}
 
 function signHMAC(secret, body) {
   return crypto.createHmac("sha512", secret).update(body).digest("hex");

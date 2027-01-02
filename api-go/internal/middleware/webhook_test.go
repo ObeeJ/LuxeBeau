@@ -86,7 +86,7 @@ func TestHMACSignature_UnconfiguredFailsClosed(t *testing.T) {
 }
 
 func TestHMACSignatureAny_WithWhsecAndSecretKey(t *testing.T) {
-	const whsec = "whsec_b6927bc04441dc9ebd92aeecdd54c3f9df645840b0938a77d91869a1c5c425e6"
+	const whsec = "whsec_made_up_for_unit_tests"
 	const secretKey = "sk_test_made_up_for_unit_tests"
 	body := `{"event":"charge.success","data":{"reference":"LB-WHSEC","status":"success"}}`
 
