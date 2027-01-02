@@ -3,10 +3,11 @@
 // by the user's country code (ISO 3166-1 alpha-2).
 //
 // Tier map:
-//   NG          → Prembly (NIN / BVN)
-//   GH,KE,ZA,EG → Smile Identity (national ID / passport)
-//   GB,US,CA,AU → Stripe Identity (passport / driving licence liveness)
-//   *           → Manual review (admin uploads document)
+//
+//	NG          → Prembly (NIN / BVN)
+//	GH,KE,ZA,EG → Smile Identity (national ID / passport)
+//	GB,US,CA,AU → Stripe Identity (passport / driving licence liveness)
+//	*           → Manual review (admin uploads document)
 //
 // SECURITY: raw document numbers are never persisted. Only the resulting
 // status and provider name are stored on the user record.
@@ -26,10 +27,10 @@ import (
 type Kind string
 
 const (
-	NIN      Kind = "nin"       // Nigeria National ID Number
-	BVN      Kind = "bvn"       // Nigeria Bank Verification Number
+	NIN        Kind = "nin"         // Nigeria National ID Number
+	BVN        Kind = "bvn"         // Nigeria Bank Verification Number
 	NationalID Kind = "national_id" // Generic national ID (non-NG)
-	Passport Kind = "passport"  // International passport
+	Passport   Kind = "passport"    // International passport
 )
 
 // Result is the normalised outcome of a verification attempt.
@@ -59,7 +60,7 @@ func NewPremblyProvider(apiKey, appID string, logger *slog.Logger) *PremblyProvi
 	return &PremblyProvider{apiKey: apiKey, appID: appID, logger: logger}
 }
 
-func (p *PremblyProvider) Name() string { return "prembly" }
+func (p *PremblyProvider) Name() string           { return "prembly" }
 func (p *PremblyProvider) SupportedKinds() []Kind { return []Kind{NIN, BVN} }
 
 func (p *PremblyProvider) Verify(ctx context.Context, kind Kind, value string) (Result, error) {
@@ -85,7 +86,7 @@ func NewSmileProvider(apiKey, partnerId string, logger *slog.Logger) *SmileProvi
 	return &SmileProvider{apiKey: apiKey, partnerId: partnerId, logger: logger}
 }
 
-func (p *SmileProvider) Name() string { return "smile" }
+func (p *SmileProvider) Name() string           { return "smile" }
 func (p *SmileProvider) SupportedKinds() []Kind { return []Kind{NationalID, Passport} }
 
 func (p *SmileProvider) Verify(ctx context.Context, kind Kind, value string) (Result, error) {
@@ -110,7 +111,7 @@ func NewStripeProvider(secretKey string, logger *slog.Logger) *StripeProvider {
 	return &StripeProvider{secretKey: secretKey, logger: logger}
 }
 
-func (p *StripeProvider) Name() string { return "stripe" }
+func (p *StripeProvider) Name() string           { return "stripe" }
 func (p *StripeProvider) SupportedKinds() []Kind { return []Kind{Passport, NationalID} }
 
 func (p *StripeProvider) Verify(ctx context.Context, kind Kind, value string) (Result, error) {
@@ -134,7 +135,7 @@ func NewManualProvider(logger *slog.Logger) *ManualProvider {
 	return &ManualProvider{logger: logger}
 }
 
-func (p *ManualProvider) Name() string { return "manual" }
+func (p *ManualProvider) Name() string           { return "manual" }
 func (p *ManualProvider) SupportedKinds() []Kind { return []Kind{Passport, NationalID} }
 
 func (p *ManualProvider) Verify(ctx context.Context, kind Kind, value string) (Result, error) {
@@ -201,18 +202,32 @@ func NewService(router *ProviderRouter, db *gorm.DB, logger *slog.Logger) *Servi
 	return &Service{router: router, db: db, logger: logger}
 }
 
+// Submit asks for an identity review. Someone already approved stays approved:
+// sending the form again must never lock their withdrawals.
 func (s *Service) Submit(ctx context.Context, userID, countryCode string, kind Kind, value string) (Result, error) {
 	value = strings.TrimSpace(value)
 	provider := s.router.For(countryCode)
 
-	s.setStatus(ctx, userID, "pending", provider.Name())
+	changed, err := s.setStatus(ctx, userID, "pending", provider.Name())
+	if err != nil {
+		return Result{}, err
+	}
+	if !changed {
+		return Result{Status: "verified", Provider: provider.Name()}, nil
+	}
 
 	res, err := provider.Verify(ctx, kind, value)
 	if err != nil {
-		s.setStatus(ctx, userID, "failed", provider.Name())
+		_, _ = s.setStatus(ctx, userID, "failed", provider.Name())
 		return Result{Status: "failed", Provider: provider.Name()}, err
 	}
-	s.setStatus(ctx, userID, res.Status, provider.Name())
+	changed, err = s.setStatus(ctx, userID, res.Status, provider.Name())
+	if err != nil {
+		return Result{}, err
+	}
+	if !changed { // an admin approved them while we were checking
+		res.Status = "verified"
+	}
 	return res, nil
 }
 
@@ -221,10 +236,13 @@ func (s *Service) KindsFor(countryCode string) []Kind {
 	return s.router.KindsFor(countryCode)
 }
 
-func (s *Service) setStatus(ctx context.Context, userID, status, providerName string) {
-	updates := map[string]any{"kyc_status": status, "kyc_provider": providerName}
-	if err := s.db.WithContext(ctx).Model(&domain.User{}).
-		Where("id = ?", userID).Updates(updates).Error; err != nil {
-		s.logger.Warn("failed to update kyc status", slog.String("user", userID), slog.Any("error", err))
+// setStatus updates anyone not yet verified, and reports whether it changed them.
+func (s *Service) setStatus(ctx context.Context, userID, status, providerName string) (bool, error) {
+	res := s.db.WithContext(ctx).Model(&domain.User{}).
+		Where("id = ? AND COALESCE(kyc_status, '') <> ?", userID, "verified").
+		Updates(map[string]any{"kyc_status": status, "kyc_provider": providerName})
+	if res.Error != nil {
+		s.logger.Error("failed to update kyc status", slog.String("user", userID), slog.Any("error", res.Error))
 	}
+	return res.RowsAffected > 0, res.Error
 }

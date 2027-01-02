@@ -47,6 +47,15 @@ func (s *Service) UpdateUser(ctx context.Context, actorID, id string, u UserUpda
 		return nil, fmt.Errorf("cannot modify another administrator")
 	}
 
+	// Withdrawals follow the identity status, so it must move with the approval.
+	if u.Verified != nil && u.KYCStatus == nil && (target.Role == "seller" || target.Role == "artisan") {
+		status := "pending"
+		if *u.Verified {
+			status = "verified"
+		}
+		u.KYCStatus = &status
+	}
+
 	updated, err := s.repo.UpdateUser(ctx, id, u)
 	if err != nil {
 		return nil, err
